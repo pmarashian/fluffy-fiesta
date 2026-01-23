@@ -1,10 +1,10 @@
-# Task 11 (Role: frontend-ui)
+# Task 12 (Role: frontend-logic)
 
-Description: Build HUD (score/coins/timer and any other PRD-specified indicators) with exact copy and colors
+Description: Implement camera behavior (initial framing and future-proof follow capability) per PRD
 
 Success Criteria:
-[ ] HUD shows all required fields (timer, score, coins, etc.)
-[ ] HUD updates in real time and matches PRD styling (hex colors, font, placement)
-[ ] HUD remains readable and correctly layered above gameplay
+[ ] Camera shows the correct portion of the maze based on PRD (fixed or follow)
+[ ] If follow is required: camera follows player smoothly without jitter
+[ ] Camera bounds prevent showing outside the maze world
 
-Dependencies: 6, 9, 10
+Dependencies: 7, 8

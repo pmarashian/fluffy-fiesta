@@ -188,3 +188,42 @@
 - Win/lose scene transitions should include all necessary data (score, high score status) in scene data parameter
 - Timer destruction is essential to prevent memory leaks and continued countdown after game end
 
+## [Thu Jan 22 2026] - Task 11
+- Reviewed existing HUD implementation against PRD requirements for styling and layout
+- Replaced redundant individual backgrounds for timer/coins with single HUD background using Phaser.Graphics.fillRoundedRect()
+- Added 4px rounded corners to HUD background as specified in PRD (#1E293B at 80% opacity)
+- Implemented proper 8px padding around HUD text elements (timer left, coins right)
+- Verified HUD positioning at top of screen (0-40px) doesn't obstruct maze gameplay (maze offset by +40px)
+- Confirmed real-time updates work correctly for both timer (MM:SS format, color changes < 10s) and coin counter
+- Maintained exact PRD colors: timer #E6EEF6, coins #FBBF24, background #1E293B with 80% opacity
+- Preserved pixel font typography ("Press Start 2P", 14px bold) and text copy ("Time: {MM:SS}", "Coins: {count}")
+- TypeScript compilation succeeds and development server runs without errors
+- Committed changes with proper git message format: "feat: TASK-11 - Implement HUD with exact PRD styling (timer/coins, colors, rounded corners, padding)"
+**Learnings for future iterations:**
+- Phaser rectangles don't support rounded corners natively - always use Graphics.fillRoundedRect() for rounded UI backgrounds
+- Single HUD background with proper padding is cleaner than individual element backgrounds
+- HUD positioning calculations must account for both HUD height and maze centering to prevent visual obstruction
+- Real-time HUD updates require careful synchronization with game state changes (timer countdown, score increments)
+- Pixel fonts with fallbacks work well but require consistent bold styling for HUD readability
+
+## [Thu Jan 23 2026] - Task 12
+- Implemented camera behavior for initial framing showing entire maze per PRD requirements
+- Configured camera bounds to prevent showing outside the maze world using Phaser camera bounds
+- Set camera to center on maze using centerOn() method instead of manual offset calculations
+- Restructured maze rendering to use world coordinates (0,0) with camera handling positioning
+- Added future-proof camera infrastructure supporting both fixed and follow modes
+- Implemented camera mode switching methods (setCameraMode, setFixedCamera, setFollowCamera)
+- Added smooth camera following capability with configurable lerp factor for future larger mazes
+- Updated all collision detection and movement logic to work with camera-based coordinate system
+- Verified camera shows correct maze portion and prevents outside world visibility
+- Ensured physics world bounds match maze dimensions for proper collision behavior
+- TypeScript compilation succeeds and development server runs without errors
+- Committed changes with proper git message format: "feat: TASK-12 - Implement camera behavior (initial framing and future-proof follow capability) per PRD"
+**Learnings for future iterations:**
+- Phaser camera bounds are essential for preventing camera from showing outside game world
+- Camera-based positioning is cleaner than manual offset calculations throughout codebase
+- Future-proofing camera systems requires modular design with mode switching capabilities
+- Physics world bounds should match camera bounds for consistent collision behavior
+- Camera following with lerp provides smooth movement without jitter for future implementations
+- Coordinate system changes require updating all position calculations (collision, movement, rendering)
+

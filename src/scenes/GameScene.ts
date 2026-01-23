@@ -14,6 +14,10 @@ export class GameScene extends Phaser.Scene {
   private mazeData: MazeData | null = null;
   private gameState: GameState | null = null;
 
+  // Camera configuration
+  private cameraMode: 'fixed' | 'follow' = 'fixed'; // Future-proof for follow mode
+  private cameraFollowLerp: number = 0.1; // Smooth following lerp factor
+
   // Sprite groups for maze entities
   private wallSprites: Phaser.GameObjects.Group | null = null;
   private floorSprites: Phaser.GameObjects.Group | null = null;
@@ -43,9 +47,6 @@ export class GameScene extends Phaser.Scene {
   create() {
     // Set background color for game scene
     this.cameras.main.setBackgroundColor('#0F172A');
-
-    // Enable Arcade physics
-    this.physics.world.setBounds(0, 0, this.cameras.main.width, this.cameras.main.height);
 
     // Set up input handling
     this.setupInput();
@@ -77,6 +78,8 @@ export class GameScene extends Phaser.Scene {
     // Initialize maze data
     this.initializeMaze();
 
+    // Configure camera for maze framing and bounds
+    this.setupCamera();
 
     // Set up coin collection physics overlap
     this.setupCoinCollection();
@@ -100,6 +103,79 @@ export class GameScene extends Phaser.Scene {
     this.wasdKeys.A = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.wasdKeys.S = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.wasdKeys.D = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+  }
+
+  /**
+   * Configure camera for maze framing and bounds
+   */
+  private setupCamera() {
+    if (!this.mazeData) return;
+
+    // Calculate maze dimensions
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+
+    // Set camera bounds to prevent showing outside the maze world
+    // Camera bounds are set to the maze dimensions, preventing camera from showing beyond maze edges
+    this.cameras.main.setBounds(0, 0, mazePixelWidth, mazePixelHeight);
+
+    // Enable Arcade physics with maze-based bounds
+    this.physics.world.setBounds(0, 0, mazePixelWidth, mazePixelHeight);
+
+    // Initialize camera mode (fixed by default per PRD)
+    this.setCameraMode('fixed');
+  }
+
+  /**
+   * Set camera mode (fixed or follow)
+   * Future-proof for when larger mazes require camera following
+   */
+  private setCameraMode(mode: 'fixed' | 'follow') {
+    this.cameraMode = mode;
+
+    if (mode === 'fixed') {
+      this.setFixedCamera();
+    } else if (mode === 'follow') {
+      this.setFollowCamera();
+    }
+  }
+
+  /**
+   * Configure camera for fixed mode (shows entire maze)
+   */
+  private setFixedCamera() {
+    if (!this.mazeData) return;
+
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+
+    // Center camera on the maze
+    const cameraCenterX = mazePixelWidth / 2;
+    const cameraCenterY = mazePixelHeight / 2;
+    this.cameras.main.centerOn(cameraCenterX, cameraCenterY);
+
+    // Stop following if active
+    this.cameras.main.stopFollow();
+  }
+
+  /**
+   * Configure camera for follow mode (follows player)
+   * Future-proof for larger mazes that don't fit on screen
+   */
+  private setFollowCamera() {
+    if (!this.playerSprite) return;
+
+    // Start following the player with smooth lerping
+    this.cameras.main.startFollow(this.playerSprite, true, this.cameraFollowLerp, this.cameraFollowLerp);
+  }
+
+  /**
+   * Update camera behavior (called in update loop)
+   * Handles smooth following and other camera logic
+   */
+  private updateCamera() {
+    // Currently no special camera updates needed for fixed mode
+    // Future follow mode updates would go here if needed
   }
 
   /**
@@ -143,11 +219,9 @@ export class GameScene extends Phaser.Scene {
     const coinX = coinSprite.x;
     const coinY = coinSprite.y;
 
-    // Calculate maze offset to convert pixel position back to grid position
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+    // Maze is rendered at world coordinates (0,0) - no offset needed
+    const offsetX = 0;
+    const offsetY = 0;
 
     const gridX = Math.floor((coinX - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
     const gridY = Math.floor((coinY - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
@@ -231,11 +305,9 @@ export class GameScene extends Phaser.Scene {
     const playerX = this.playerSprite.x;
     const playerY = this.playerSprite.y;
 
-    // Calculate maze offset (same as in renderMaze)
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+    // Maze is rendered at world coordinates (0,0) - no offset needed
+    const offsetX = 0;
+    const offsetY = 0;
 
     // Calculate player's grid position
     const gridX = Math.floor((playerX - offsetX) / this.TILE_SIZE);
@@ -304,11 +376,9 @@ export class GameScene extends Phaser.Scene {
   private updatePlayerGridPosition() {
     if (!this.playerSprite || !this.mazeData || !this.gameState) return;
 
-    // Calculate maze offset
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+    // Maze is rendered at world coordinates (0,0) - no offset needed
+    const offsetX = 0;
+    const offsetY = 0;
 
     // Calculate grid position from pixel position
     const gridX = Math.round((this.playerSprite.x - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
@@ -342,6 +412,9 @@ export class GameScene extends Phaser.Scene {
 
     // Handle player movement
     this.handlePlayerMovement();
+
+    // Update camera behavior
+    this.updateCamera();
 
     // Check for game end conditions
     if (this.timeRemaining <= 0) {
@@ -476,6 +549,9 @@ export class GameScene extends Phaser.Scene {
     // Load and render maze
     this.loadMazeAssets();
     this.renderMaze();
+
+    // Configure camera after maze is rendered
+    this.setupCamera();
   }
 
   /**
@@ -492,11 +568,9 @@ export class GameScene extends Phaser.Scene {
   private renderMaze() {
     if (!this.mazeData || !this.gameState) return;
 
-    // Calculate maze rendering offset to center it
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+    // Render maze at world coordinates (0,0) - camera will handle centering
+    const offsetX = 0;
+    const offsetY = 0;
 
     // Render floor and walls
     this.renderGrid(offsetX, offsetY);
