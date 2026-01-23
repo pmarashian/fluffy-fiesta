@@ -130,10 +130,16 @@
       "dependencies": [
         5
       ],
-      "completed": false,
+      "completed": true,
       "started_at": "2026-01-23T03:28:12.059Z",
-      "completed_at": null,
-      "output": null
+      "completed_at": "2026-01-23T03:29:11.825Z",
+      "output": "<ralph>COMPLETE</ralph><ralph>COMPLETE</ralph>",
+      "stats": {
+        "duration_ms": 59765,
+        "iterations": 1,
+        "tool_calls": 4,
+        "error_count": 0
+      }
     },
     {
       "id": 7,
@@ -150,7 +156,7 @@
         6
       ],
       "completed": false,
-      "started_at": null,
+      "started_at": "2026-01-23T03:29:11.825Z",
       "completed_at": null,
       "output": null
     },

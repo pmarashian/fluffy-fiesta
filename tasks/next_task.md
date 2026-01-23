@@ -1,11 +1,10 @@
-# Task 6 (Role: frontend-ui)
+# Task 7 (Role: frontend-ui)
 
-Description: Implement UI/UX styling system (colors, typography, layout) per PRD
+Description: Render maze grid and entities (walls/floor, player, coins, exit) with pixel-art appropriate scaling
 
 Success Criteria:
-[ ] All specified hex colors are implemented and applied to the correct UI elements
-[ ] Pixel font typography is loaded and used as specified
-[ ] Desktop layout notes from PRD are reflected (positioning, spacing, alignment)
-[ ] UI text strings exactly match PRD copy
+[ ] Maze tiles render consistently and align to grid
+[ ] Player, coin, and exit sprites/graphics render at correct positions
+[ ] No visual gaps/overlaps at tile boundaries at typical desktop resolutions
 
-Dependencies: 5
+Dependencies: 4, 5, 6

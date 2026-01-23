@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { generateMaze } from '../maze/generator';
+import { MazeData, Position, Coin, createNewGameState, GameState, createDefaultSettings } from '../types/game';
 
 export class GameScene extends Phaser.Scene {
   private timeRemaining: number = 60; // 60 seconds for demo
@@ -7,8 +9,29 @@ export class GameScene extends Phaser.Scene {
   private scoreText: Phaser.GameObjects.Text | null = null;
   private gameTimer: Phaser.Time.TimerEvent | null = null;
 
+  // Maze rendering properties
+  private TILE_SIZE = 32;
+  private mazeData: MazeData | null = null;
+  private gameState: GameState | null = null;
+
+  // Sprite groups for maze entities
+  private wallSprites: Phaser.GameObjects.Group | null = null;
+  private floorSprites: Phaser.GameObjects.Group | null = null;
+  private coinSprites: Phaser.GameObjects.Group | null = null;
+  private playerSprite: Phaser.GameObjects.Sprite | null = null;
+  private exitSprite: Phaser.GameObjects.Sprite | null = null;
+
   constructor() {
     super({ key: 'GameScene' });
+  }
+
+  preload() {
+    // Load maze assets
+    this.load.image('wall', 'assets/wall.png');
+    this.load.image('floor', 'assets/floor.png');
+    this.load.image('coin', 'assets/coin.png');
+    this.load.image('exit', 'assets/exit.png');
+    this.load.image('player', 'assets/rotations/south.png');
   }
 
   create() {
@@ -46,13 +69,8 @@ export class GameScene extends Phaser.Scene {
       fontStyle: 'bold'
     }).setOrigin(1, 0);
 
-    // Placeholder game area text
-    const placeholderText = this.add.text(centerX, centerY, 'Maze Game Area\n\n(Press SPACE to simulate win)\n(Press ESC to simulate lose)', {
-      fontSize: '16px',
-      color: '#64748B',
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      align: 'center'
-    }).setOrigin(0.5, 0.5);
+    // Initialize maze data
+    this.initializeMaze();
 
     // Set up input for testing scene transitions
     this.input.keyboard!.on('keydown-SPACE', () => {
@@ -67,9 +85,6 @@ export class GameScene extends Phaser.Scene {
 
     // Start the game timer
     this.startGameTimer();
-
-    // TODO: Initialize maze data, player position, etc.
-    // This will be implemented in later tasks
   }
 
   update(time: number, delta: number) {
@@ -132,6 +147,144 @@ export class GameScene extends Phaser.Scene {
 
     // Transition to level complete scene
     this.scene.start('LevelCompleteScene', { score: this.score, isNewHighScore: false });
+  }
+
+  /**
+   * Initialize maze data and game state
+   */
+  private initializeMaze() {
+    // Generate maze
+    this.mazeData = generateMaze();
+
+    // Create game state
+    this.gameState = createNewGameState(this.mazeData, createDefaultSettings());
+
+    // Initialize sprite groups
+    this.wallSprites = this.add.group();
+    this.floorSprites = this.add.group();
+    this.coinSprites = this.add.group();
+
+    // Load and render maze
+    this.loadMazeAssets();
+    this.renderMaze();
+  }
+
+  /**
+   * Load maze assets
+   */
+  private loadMazeAssets() {
+    // Assets are already loaded in public/assets/ folder
+    // In a real game, you'd load them here using this.load.image()
+  }
+
+  /**
+   * Render the complete maze grid and entities
+   */
+  private renderMaze() {
+    if (!this.mazeData || !this.gameState) return;
+
+    // Calculate maze rendering offset to center it
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+
+    // Render floor and walls
+    this.renderGrid(offsetX, offsetY);
+
+    // Render entities
+    this.renderEntities(offsetX, offsetY);
+  }
+
+  /**
+   * Render the maze grid (walls and floors)
+   */
+  private renderGrid(offsetX: number, offsetY: number) {
+    if (!this.mazeData) return;
+
+    for (let y = 0; y < this.mazeData.height; y++) {
+      for (let x = 0; x < this.mazeData.width; x++) {
+        const pixelX = offsetX + x * this.TILE_SIZE;
+        const pixelY = offsetY + y * this.TILE_SIZE;
+        const cell = this.mazeData.grid[y][x];
+
+        if (cell === 1) {
+          // Wall
+          const wallSprite = this.add.image(pixelX, pixelY, 'wall');
+          wallSprite.setOrigin(0, 0);
+          wallSprite.setDisplaySize(this.TILE_SIZE, this.TILE_SIZE);
+          this.wallSprites!.add(wallSprite);
+        } else {
+          // Floor
+          const floorSprite = this.add.image(pixelX, pixelY, 'floor');
+          floorSprite.setOrigin(0, 0);
+          floorSprite.setDisplaySize(this.TILE_SIZE, this.TILE_SIZE);
+          this.floorSprites!.add(floorSprite);
+        }
+      }
+    }
+  }
+
+  /**
+   * Render maze entities (player, coins, exit)
+   */
+  private renderEntities(offsetX: number, offsetY: number) {
+    if (!this.mazeData || !this.gameState) return;
+
+    // Render coins
+    this.renderCoins(offsetX, offsetY);
+
+    // Render exit
+    this.renderExit(offsetX, offsetY);
+
+    // Render player
+    this.renderPlayer(offsetX, offsetY);
+  }
+
+  /**
+   * Render coin sprites
+   */
+  private renderCoins(offsetX: number, offsetY: number) {
+    if (!this.mazeData) return;
+
+    this.mazeData.coinPositions.forEach((coin: Coin) => {
+      const pixelX = offsetX + coin.position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+      const pixelY = offsetY + coin.position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+      const coinSprite = this.add.image(pixelX, pixelY, 'coin');
+      coinSprite.setOrigin(0.5, 0.5);
+      coinSprite.setDisplaySize(16, 16); // Smaller coin size
+      this.coinSprites!.add(coinSprite);
+    });
+  }
+
+  /**
+   * Render exit sprite
+   */
+  private renderExit(offsetX: number, offsetY: number) {
+    if (!this.mazeData) return;
+
+    const pixelX = offsetX + this.mazeData.endPosition.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const pixelY = offsetY + this.mazeData.endPosition.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+    this.exitSprite = this.add.sprite(pixelX, pixelY, 'exit');
+    this.exitSprite.setOrigin(0.5, 0.5);
+    this.exitSprite.setDisplaySize(this.TILE_SIZE, this.TILE_SIZE);
+  }
+
+  /**
+   * Render player sprite
+   */
+  private renderPlayer(offsetX: number, offsetY: number) {
+    if (!this.gameState) return;
+
+    const pixelX = offsetX + this.gameState.playerPosition.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const pixelY = offsetY + this.gameState.playerPosition.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+    // Create player sprite
+    this.playerSprite = this.add.sprite(pixelX, pixelY, 'player');
+    this.playerSprite.setOrigin(0.5, 0.5);
+    this.playerSprite.setDisplaySize(24, 24); // Slightly smaller than tile size
   }
 
 }
