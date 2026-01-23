@@ -1,10 +1,11 @@
-# Task 7 (Role: frontend-ui)
+# Task 8 (Role: frontend-logic)
 
-Description: Render maze grid and entities (walls/floor, player, coins, exit) with pixel-art appropriate scaling
+Description: Implement keyboard controls and smooth pixel movement with collision rules
 
 Success Criteria:
-[ ] Maze tiles render consistently and align to grid
-[ ] Player, coin, and exit sprites/graphics render at correct positions
-[ ] No visual gaps/overlaps at tile boundaries at typical desktop resolutions
+[ ] Keyboard controls match PRD (exact keys)
+[ ] Movement is smooth (not tile-jump) while still grid/collision constrained per PRD
+[ ] Player cannot pass through walls; collision behavior matches acceptance checks
+[ ] Input is ignored/handled correctly during win/lose transitions
 
-Dependencies: 4, 5, 6
+Dependencies: 7

@@ -125,3 +125,25 @@
 - Centering calculations need to account for HUD elements when positioning game content
 - Smaller sprites (like coins) should be scaled appropriately relative to tile size for visual hierarchy
 
+## [Thu Jan 22 2026] - Task 8
+- Implemented WASD keyboard controls as primary movement controls (per PRD requirements)
+- Added arrow keys as alternative controls for accessibility
+- Created smooth velocity-based movement system (80 pixels/second) instead of discrete tile-jumping
+- Implemented comprehensive collision detection system that prevents passing through walls
+- Added grid-constrained movement that allows smooth movement within valid cells but blocks wall passage
+- Integrated collision snapping to grid boundaries when hitting walls
+- Added proper physics body configuration with drag and velocity limits for smooth movement feel
+- Implemented input disabling during win/lose transitions to prevent movement during scene changes
+- Updated game state tracking to maintain accurate player grid position during smooth movement
+- Added comprehensive collision checking for all four directions with boundary snapping
+- Ensured maze boundary constraints prevent player from leaving playable area
+- Verified TypeScript compilation succeeds and development server runs without errors
+- Committed changes with proper git message format: "feat: TASK-8 - Implement keyboard controls and smooth pixel movement with collision rules"
+**Learnings for future iterations:**
+- Phaser Arcade physics provides excellent foundation for 2D game movement with velocity-based controls
+- Collision detection requires checking all four directions independently for smooth wall interactions
+- Grid boundary snapping prevents getting stuck in walls while maintaining smooth movement feel
+- Input state management is crucial for proper game state transitions (win/lose scenarios)
+- Physics body drag and max velocity settings significantly impact movement feel and responsiveness
+- Dual coordinate system (pixel vs grid) enables both smooth movement and discrete collision rules
+

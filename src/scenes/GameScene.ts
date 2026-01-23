@@ -18,8 +18,14 @@ export class GameScene extends Phaser.Scene {
   private wallSprites: Phaser.GameObjects.Group | null = null;
   private floorSprites: Phaser.GameObjects.Group | null = null;
   private coinSprites: Phaser.GameObjects.Group | null = null;
-  private playerSprite: Phaser.GameObjects.Sprite | null = null;
+  private playerSprite: Phaser.Physics.Arcade.Sprite | null = null;
   private exitSprite: Phaser.GameObjects.Sprite | null = null;
+
+  // Input and movement properties
+  private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
+  private wasdKeys: { W?: Phaser.Input.Keyboard.Key, A?: Phaser.Input.Keyboard.Key, S?: Phaser.Input.Keyboard.Key, D?: Phaser.Input.Keyboard.Key } = {};
+  private playerSpeed: number = 80; // pixels per second
+  private canMove: boolean = true; // For disabling input during win/lose transitions
 
   constructor() {
     super({ key: 'GameScene' });
@@ -37,6 +43,12 @@ export class GameScene extends Phaser.Scene {
   create() {
     // Set background color for game scene
     this.cameras.main.setBackgroundColor('#0F172A');
+
+    // Enable Arcade physics
+    this.physics.world.setBounds(0, 0, this.cameras.main.width, this.cameras.main.height);
+
+    // Set up input handling
+    this.setupInput();
 
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
@@ -87,6 +99,157 @@ export class GameScene extends Phaser.Scene {
     this.startGameTimer();
   }
 
+  /**
+   * Set up keyboard input handling
+   */
+  private setupInput() {
+    // Create cursor keys (arrow keys)
+    this.cursors = this.input.keyboard!.createCursorKeys();
+
+    // Create WASD keys for movement (main controls per PRD)
+    this.wasdKeys.W = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    this.wasdKeys.A = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+    this.wasdKeys.S = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    this.wasdKeys.D = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+  }
+
+  /**
+   * Handle smooth player movement with collision detection
+   */
+  private handlePlayerMovement() {
+    if (!this.playerSprite || !this.canMove || !this.mazeData || !this.gameState) return;
+
+    let velocityX = 0;
+    let velocityY = 0;
+
+    // Handle WASD input (primary controls per PRD)
+    if (this.wasdKeys.W?.isDown || this.cursors?.up.isDown) {
+      velocityY = -this.playerSpeed;
+    } else if (this.wasdKeys.S?.isDown || this.cursors?.down.isDown) {
+      velocityY = this.playerSpeed;
+    }
+
+    if (this.wasdKeys.A?.isDown || this.cursors?.left.isDown) {
+      velocityX = -this.playerSpeed;
+    } else if (this.wasdKeys.D?.isDown || this.cursors?.right.isDown) {
+      velocityX = this.playerSpeed;
+    }
+
+    // Apply velocity to player sprite
+    this.playerSprite.setVelocity(velocityX, velocityY);
+
+    // Check for collisions with walls and constrain movement
+    this.handleWallCollisions();
+
+    // Update game state with current grid position
+    this.updatePlayerGridPosition();
+  }
+
+  /**
+   * Handle collision detection and movement constraints with walls
+   */
+  private handleWallCollisions() {
+    if (!this.playerSprite || !this.mazeData) return;
+
+    const playerX = this.playerSprite.x;
+    const playerY = this.playerSprite.y;
+
+    // Calculate maze offset (same as in renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+
+    // Calculate player's grid position
+    const gridX = Math.floor((playerX - offsetX) / this.TILE_SIZE);
+    const gridY = Math.floor((playerY - offsetY) / this.TILE_SIZE);
+
+    // Check adjacent cells for walls and constrain movement
+    const playerSize = 12; // Half of display size (24/2)
+
+    // Check all four directions for potential wall collisions
+    const directions = [
+      { dx: 0, dy: -1, checkX: playerX, checkY: playerY - playerSize }, // Up
+      { dx: 0, dy: 1, checkX: playerX, checkY: playerY + playerSize },  // Down
+      { dx: -1, dy: 0, checkX: playerX - playerSize, checkY: playerY }, // Left
+      { dx: 1, dy: 0, checkX: playerX + playerSize, checkY: playerY }   // Right
+    ];
+
+    for (const dir of directions) {
+      const checkGridX = Math.floor((dir.checkX - offsetX) / this.TILE_SIZE);
+      const checkGridY = Math.floor((dir.checkY - offsetY) / this.TILE_SIZE);
+
+      // If this position would be in a wall, stop movement in that direction
+      if (this.isWallAt(checkGridX, checkGridY)) {
+        if (dir.dx !== 0) {
+          // Horizontal collision - stop X velocity
+          this.playerSprite.setVelocityX(0);
+          // Snap to grid boundary
+          const snapX = offsetX + (gridX + (dir.dx > 0 ? 0.5 : 1.5)) * this.TILE_SIZE;
+          this.playerSprite.x = snapX;
+        } else if (dir.dy !== 0) {
+          // Vertical collision - stop Y velocity
+          this.playerSprite.setVelocityY(0);
+          // Snap to grid boundary
+          const snapY = offsetY + (gridY + (dir.dy > 0 ? 0.5 : 1.5)) * this.TILE_SIZE;
+          this.playerSprite.y = snapY;
+        }
+      }
+    }
+
+    // Ensure player stays within maze bounds
+    const minX = offsetX + this.TILE_SIZE / 2;
+    const maxX = offsetX + (this.mazeData.width - 1) * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const minY = offsetY + this.TILE_SIZE / 2;
+    const maxY = offsetY + (this.mazeData.height - 1) * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+    this.playerSprite.x = Phaser.Math.Clamp(this.playerSprite.x, minX, maxX);
+    this.playerSprite.y = Phaser.Math.Clamp(this.playerSprite.y, minY, maxY);
+  }
+
+  /**
+   * Check if there's a wall at the given grid coordinates
+   */
+  private isWallAt(gridX: number, gridY: number): boolean {
+    if (!this.mazeData) return true; // Default to wall if no maze data
+
+    // Check bounds
+    if (gridX < 0 || gridX >= this.mazeData.width || gridY < 0 || gridY >= this.mazeData.height) {
+      return true; // Out of bounds is treated as wall
+    }
+
+    return this.mazeData.grid[gridY][gridX] === 1;
+  }
+
+  /**
+   * Update the game state with the player's current grid position
+   */
+  private updatePlayerGridPosition() {
+    if (!this.playerSprite || !this.mazeData || !this.gameState) return;
+
+    // Calculate maze offset
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+
+    // Calculate grid position from pixel position
+    const gridX = Math.round((this.playerSprite.x - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
+    const gridY = Math.round((this.playerSprite.y - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
+
+    // Update game state if position changed
+    if (this.gameState.playerPosition.x !== gridX || this.gameState.playerPosition.y !== gridY) {
+      this.gameState.playerPosition.x = gridX;
+      this.gameState.playerPosition.y = gridY;
+
+      // Track visited cells for progress
+      const cellKey = `${gridX},${gridY}`;
+      if (!this.gameState.progress.cellsVisited.has(cellKey)) {
+        this.gameState.progress.cellsVisited.add(cellKey);
+      }
+    }
+  }
+
   update(time: number, delta: number) {
     // Update timer display
     if (this.timerText) {
@@ -100,8 +263,8 @@ export class GameScene extends Phaser.Scene {
       this.timerText.setColor(color);
     }
 
-    // TODO: Update player movement, collision detection, coin collection
-    // This will be implemented in later tasks
+    // Handle player movement
+    this.handlePlayerMovement();
 
     // Check for game end conditions
     if (this.timeRemaining <= 0) {
@@ -128,6 +291,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private gameOver() {
+    // Disable input during game over transition
+    this.canMove = false;
+
+    // Stop player movement
+    if (this.playerSprite) {
+      this.playerSprite.setVelocity(0, 0);
+    }
+
     // Stop the timer
     if (this.gameTimer) {
       this.gameTimer.destroy();
@@ -139,6 +310,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private levelComplete() {
+    // Disable input during level complete transition
+    this.canMove = false;
+
+    // Stop player movement
+    if (this.playerSprite) {
+      this.playerSprite.setVelocity(0, 0);
+    }
+
     // Stop the timer
     if (this.gameTimer) {
       this.gameTimer.destroy();
@@ -273,7 +452,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * Render player sprite
+   * Render player sprite with physics
    */
   private renderPlayer(offsetX: number, offsetY: number) {
     if (!this.gameState) return;
@@ -281,10 +460,15 @@ export class GameScene extends Phaser.Scene {
     const pixelX = offsetX + this.gameState.playerPosition.x * this.TILE_SIZE + this.TILE_SIZE / 2;
     const pixelY = offsetY + this.gameState.playerPosition.y * this.TILE_SIZE + this.TILE_SIZE / 2;
 
-    // Create player sprite
-    this.playerSprite = this.add.sprite(pixelX, pixelY, 'player');
+    // Create player sprite with physics
+    this.playerSprite = this.physics.add.sprite(pixelX, pixelY, 'player');
     this.playerSprite.setOrigin(0.5, 0.5);
     this.playerSprite.setDisplaySize(24, 24); // Slightly smaller than tile size
+
+    // Configure physics body
+    this.playerSprite.setCollideWorldBounds(false); // We'll handle maze boundaries manually
+    this.playerSprite.setDrag(800, 800); // Add drag for smoother movement
+    this.playerSprite.setMaxVelocity(120, 120); // Cap maximum speed
   }
 
 }
