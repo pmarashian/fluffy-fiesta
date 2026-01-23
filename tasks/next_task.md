@@ -1,10 +1,10 @@
-# Task 14 (Role: frontend-logic)
+# Task 15 (Role: frontend-logic)
 
-Description: Implement PRD-specified error states and user-facing messages across flows
+Description: Acceptance verification against PRD success criteria and core feature checks
 
 Success Criteria:
-[ ] All PRD-listed error messages are present with exact strings
-[ ] Error conditions are reachable only when appropriate and recover gracefully
-[ ] No uncaught exceptions during typical gameplay or reset flows
+[ ] All 8 core features pass their acceptance checks
+[ ] All 12 PRD success criteria are demonstrably met
+[ ] Manual test pass: generate multiple mazes, complete level, collect coins, verify win/lose, verify UI copy/colors
 
-Dependencies: 4, 5, 10
+Dependencies: 11, 12, 13, 14
