@@ -277,10 +277,16 @@
         7,
         8
       ],
-      "completed": false,
+      "completed": true,
       "started_at": "2026-01-23T03:36:34.128Z",
-      "completed_at": null,
-      "output": null
+      "completed_at": "2026-01-23T03:37:53.974Z",
+      "output": "<ralph>COMPLETE</ralph><ralph>COMPLETE</ralph>",
+      "stats": {
+        "duration_ms": 79845,
+        "iterations": 1,
+        "tool_calls": 5,
+        "error_count": 0
+      }
     },
     {
       "id": 13,
@@ -296,7 +302,7 @@
         10
       ],
       "completed": false,
-      "started_at": null,
+      "started_at": "2026-01-23T03:37:53.975Z",
       "completed_at": null,
       "output": null
     },

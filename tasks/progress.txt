@@ -227,3 +227,25 @@
 - Camera following with lerp provides smooth movement without jitter for future implementations
 - Coordinate system changes require updating all position calculations (collision, movement, rendering)
 
+## [Thu Jan 23 2026] - Task 13
+- Created comprehensive PersistenceService class with localStorage operations, validation, and migration logic
+- Implemented data validation functions for HighScore and Settings interfaces with type guards
+- Added backward compatibility migration from old high score format (array of numbers) to new HighScoreEntry format
+- Upgraded high score persistence to use proper HighScoreEntry interface with player names, scores, times, maze IDs, and difficulties
+- Implemented complete settings persistence with audio, graphics, controls, and gameplay settings
+- Updated MenuScene with functional settings modal featuring toggles for music, SFX, fullscreen, and minimap, plus difficulty selector
+- Updated GameScene to load persisted settings instead of default settings and use new PersistenceService for high scores
+- Enhanced high scores modal to display actual persisted high scores with rankings, player names, scores, times, and difficulty levels
+- Added automatic sorting and limiting of high scores to top 10 entries
+- Implemented graceful error handling with fallback to defaults for corrupted localStorage data
+- Verified TypeScript compilation succeeds and development server runs without errors
+- Committed changes with proper git message format: "feat: TASK-13 - Persist high scores and settings locally with data validation and migration"
+**Learnings for future iterations:**
+- Centralized persistence service provides better maintainability and testing than scattered localStorage calls
+- Data validation and migration logic is essential for handling corrupted or outdated saved data gracefully
+- Backward compatibility migrations ensure smooth upgrades without losing user data
+- Settings persistence requires careful UI design to avoid overwhelming users with too many options
+- High score interfaces should include comprehensive metadata (time, difficulty, maze info) for better game statistics
+- localStorage operations should always be wrapped in try-catch blocks to prevent crashes from storage failures
+- Type guards for interface validation provide compile-time and runtime type safety for persisted data
+

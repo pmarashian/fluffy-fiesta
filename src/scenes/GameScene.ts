@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { generateMaze } from '../maze/generator';
 import { MazeData, Position, Coin, createNewGameState, GameState, createDefaultSettings } from '../types/game';
+import { PersistenceService } from '../utils/persistence';
 
 export class GameScene extends Phaser.Scene {
   private timeRemaining: number = 60; // 60 seconds for demo
@@ -463,45 +464,19 @@ export class GameScene extends Phaser.Scene {
    * Check if the given score is a new high score
    */
   private isNewHighScore(score: number): boolean {
-    try {
-      const highScores = this.getHighScores();
-      // If no high scores exist, or this score is higher than the lowest high score, it's a new high score
-      return highScores.length < 10 || score > Math.min(...highScores);
-    } catch (error) {
-      console.warn('Error checking high scores:', error);
-      // If localStorage fails, assume it's a new high score
-      return true;
-    }
+    return PersistenceService.isHighScore(score);
   }
 
   /**
    * Save a high score to localStorage
    */
   private saveHighScore(score: number) {
-    try {
-      const highScores = this.getHighScores();
-      highScores.push(score);
-      highScores.sort((a, b) => b - a); // Sort descending
-      // Keep only top 10 scores
-      const topScores = highScores.slice(0, 10);
-      localStorage.setItem('pixelmaze_highscores', JSON.stringify(topScores));
-    } catch (error) {
-      console.warn('Error saving high score:', error);
-      // Continue without saving - don't crash the game
-    }
-  }
+    // Use current maze data for the score entry
+    const mazeId = this.mazeData?.id || 'default-maze';
+    const difficulty = this.mazeData?.difficulty || 'easy';
+    const timeMs = Math.floor((Date.now() - (this.gameState?.timer.startTime || Date.now())));
 
-  /**
-   * Get high scores from localStorage
-   */
-  private getHighScores(): number[] {
-    try {
-      const stored = localStorage.getItem('pixelmaze_highscores');
-      return stored ? JSON.parse(stored) : [];
-    } catch (error) {
-      console.warn('Error loading high scores:', error);
-      return [];
-    }
+    PersistenceService.addHighScoreEntry('Player', score, timeMs, mazeId, difficulty);
   }
 
   private levelComplete() {
@@ -538,8 +513,9 @@ export class GameScene extends Phaser.Scene {
     // Generate maze
     this.mazeData = generateMaze();
 
-    // Create game state
-    this.gameState = createNewGameState(this.mazeData, createDefaultSettings());
+    // Load settings from persistence and create game state
+    const settings = PersistenceService.loadSettings();
+    this.gameState = createNewGameState(this.mazeData, settings);
 
     // Initialize sprite groups
     this.wallSprites = this.add.group();

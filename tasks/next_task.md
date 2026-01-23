@@ -1,10 +1,10 @@
-# Task 12 (Role: frontend-logic)
+# Task 13 (Role: frontend-logic)
 
-Description: Implement camera behavior (initial framing and future-proof follow capability) per PRD
+Description: Persist high scores and settings locally according to data model
 
 Success Criteria:
-[ ] Camera shows the correct portion of the maze based on PRD (fixed or follow)
-[ ] If follow is required: camera follows player smoothly without jitter
-[ ] Camera bounds prevent showing outside the maze world
+[ ] HighScore persists across page reloads (e.g., localStorage)
+[ ] Settings persist across page reloads
+[ ] Data migrations/validation prevent crashes on corrupted/old saved data (fallback to defaults)
 
-Dependencies: 7, 8
+Dependencies: 3, 10
