@@ -1,0 +1,4 @@
+## Codebase Patterns
+
+(No patterns yet - will be populated as work progresses)
+
