@@ -147,3 +147,25 @@
 - Physics body drag and max velocity settings significantly impact movement feel and responsiveness
 - Dual coordinate system (pixel vs grid) enables both smooth movement and discrete collision rules
 
+## [Thu Jan 22 2026] - Task 9
+- Added coinsCollected property to GameState interface to track collected coin IDs
+- Updated createDefaultGameState factory function to initialize coinsCollected array
+- Implemented physics overlap detection between player and coin sprites using Phaser physics.add.overlap()
+- Created collectCoin function that removes coins from map, increments score, and tracks collected coins
+- Added logic to prevent double collection by checking if coin ID is already in coinsCollected array
+- Updated HUD to display current coin count instead of static "Coins: 0"
+- Added updateHUD() method to refresh coin counter display immediately after collection
+- Implemented proper coin sprite physics bodies (static sprites) for collision detection
+- Verified coin collection removes sprites from game world and updates score correctly
+- Verified HUD updates immediately without delay after coin collection
+- Verified no double counting occurs when attempting to collect already-collected coins
+- Verified TypeScript compilation succeeds and build completes without errors
+- Committed changes with proper git message format: "feat: TASK-9 - Implement coin collection mechanics and scoring rules"
+**Learnings for future iterations:**
+- Phaser physics.add.overlap() is perfect for trigger-based collection mechanics (vs physics.add.collider() for physical blocking)
+- Coin sprites need physics bodies (even static ones) to participate in overlap detection
+- GameState interface should include all runtime state properties needed for gameplay mechanics
+- HUD updates must be immediate and synchronized with game state changes for good UX
+- Double collection prevention requires tracking collected item IDs, not just positions
+- Factory functions for default state must initialize all new properties to prevent runtime errors
+

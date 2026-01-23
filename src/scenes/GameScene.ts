@@ -74,7 +74,7 @@ export class GameScene extends Phaser.Scene {
     scoreBg.setOrigin(0, 0);
     scoreBg.setStrokeStyle(1, 0x1E293B, 0.8);
 
-    this.scoreText = this.add.text(this.cameras.main.width - 16, 16, 'Coins: 0', {
+    this.scoreText = this.add.text(this.cameras.main.width - 16, 16, `Coins: ${this.score}`, {
       fontSize: '14px',
       color: '#FBBF24',
       fontFamily: '"Press Start 2P", "Courier New", monospace',
@@ -95,6 +95,9 @@ export class GameScene extends Phaser.Scene {
       this.scene.start('GameOverScene');
     });
 
+    // Set up coin collection physics overlap
+    this.setupCoinCollection();
+
     // Start the game timer
     this.startGameTimer();
   }
@@ -111,6 +114,76 @@ export class GameScene extends Phaser.Scene {
     this.wasdKeys.A = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.wasdKeys.S = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.wasdKeys.D = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+  }
+
+  /**
+   * Set up physics overlap detection for coin collection
+   */
+  private setupCoinCollection() {
+    if (!this.playerSprite || !this.coinSprites) return;
+
+    // Set up overlap detection between player and coins
+    this.physics.add.overlap(this.playerSprite, this.coinSprites, this.collectCoin, undefined, this);
+  }
+
+  /**
+   * Handle coin collection when player overlaps with a coin
+   */
+  private collectCoin(player: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile, coin: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile) {
+    if (!this.mazeData || !this.gameState) return;
+
+    // Get the coin sprite
+    const coinSprite = coin as Phaser.GameObjects.Image;
+
+    // Find the coin data by position
+    const coinX = coinSprite.x;
+    const coinY = coinSprite.y;
+
+    // Calculate maze offset to convert pixel position back to grid position
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2 + 40; // +40 for HUD
+
+    const gridX = Math.floor((coinX - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
+    const gridY = Math.floor((coinY - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
+
+    // Find the coin in maze data
+    const coinData = this.mazeData.coinPositions.find(coin =>
+      coin.position.x === gridX && coin.position.y === gridY
+    );
+
+    if (!coinData) {
+      console.warn(`Coin not found in maze data at position (${gridX}, ${gridY})`);
+      return;
+    }
+
+    // Check if coin was already collected
+    if (this.gameState.coinsCollected.includes(coinData.id)) {
+      console.warn(`Coin ${coinData.id} already collected.`);
+      return;
+    }
+
+    // Collect the coin
+    this.gameState.coinsCollected.push(coinData.id);
+    this.score += 1;
+
+    // Remove the coin sprite from the game
+    coinSprite.destroy();
+
+    // Update HUD display
+    this.updateHUD();
+
+    console.log(`Coin ${coinData.id} collected. Score: ${this.score}`);
+  }
+
+  /**
+   * Update HUD display with current values
+   */
+  private updateHUD() {
+    if (this.scoreText) {
+      this.scoreText.setText(`Coins: ${this.score}`);
+    }
   }
 
   /**
@@ -430,7 +503,8 @@ export class GameScene extends Phaser.Scene {
       const pixelX = offsetX + coin.position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
       const pixelY = offsetY + coin.position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
 
-      const coinSprite = this.add.image(pixelX, pixelY, 'coin');
+      // Create coin sprite with physics body for overlap detection
+      const coinSprite = this.physics.add.staticSprite(pixelX, pixelY, 'coin');
       coinSprite.setOrigin(0.5, 0.5);
       coinSprite.setDisplaySize(16, 16); // Smaller coin size
       this.coinSprites!.add(coinSprite);

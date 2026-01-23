@@ -1,11 +1,11 @@
-# Task 8 (Role: frontend-logic)
+# Task 9 (Role: frontend-logic)
 
-Description: Implement keyboard controls and smooth pixel movement with collision rules
+Description: Implement coin collection mechanics and scoring rules
 
 Success Criteria:
-[ ] Keyboard controls match PRD (exact keys)
-[ ] Movement is smooth (not tile-jump) while still grid/collision constrained per PRD
-[ ] Player cannot pass through walls; collision behavior matches acceptance checks
-[ ] Input is ignored/handled correctly during win/lose transitions
+[ ] Collecting a coin removes it from the maze and updates score immediately
+[ ] Score calculation matches PRD rules exactly
+[ ] HUD reflects updated coin/score values without delay
+[ ] Attempting to collect already-collected coin does not change score (no double count)
 
-Dependencies: 7
+Dependencies: 8

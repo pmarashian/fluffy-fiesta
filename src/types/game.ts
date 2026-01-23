@@ -182,6 +182,9 @@ export interface GameState {
     checkpointsReached: Position[];
   };
 
+  /** Coins collected this level (array of coin IDs) */
+  coinsCollected: string[];
+
   /** Power-ups and special abilities */
   powerUps: {
     speedBoost: {
@@ -359,7 +362,8 @@ export function createDefaultGameState(mazeData?: MazeData, settings?: Settings)
         available: true,
         used: false
       }
-    }
+    },
+    coinsCollected: []
   };
 }
 
