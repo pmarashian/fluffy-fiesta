@@ -1,11 +1,11 @@
-# Task 9 (Role: frontend-logic)
+# Task 10 (Role: frontend-logic)
 
-Description: Implement coin collection mechanics and scoring rules
+Description: Implement timer, win/lose conditions (exit reached / time expires), and end-state handling
 
 Success Criteria:
-[ ] Collecting a coin removes it from the maze and updates score immediately
-[ ] Score calculation matches PRD rules exactly
-[ ] HUD reflects updated coin/score values without delay
-[ ] Attempting to collect already-collected coin does not change score (no double count)
+[ ] Timer starts/stops per PRD (e.g., on game start, on end)
+[ ] Reaching exit triggers win state with exact UI copy
+[ ] Timer expiry triggers lose state with exact UI copy
+[ ] Post-game actions (restart/menu) behave per PRD and reset state cleanly
 
-Dependencies: 8
+Dependencies: 8, 9

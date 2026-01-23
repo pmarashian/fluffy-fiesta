@@ -84,19 +84,12 @@ export class GameScene extends Phaser.Scene {
     // Initialize maze data
     this.initializeMaze();
 
-    // Set up input for testing scene transitions
-    this.input.keyboard!.on('keydown-SPACE', () => {
-      // Simulate winning the game
-      this.scene.start('LevelCompleteScene', { score: this.score, isNewHighScore: false });
-    });
-
-    this.input.keyboard!.on('keydown-ESC', () => {
-      // Simulate losing the game
-      this.scene.start('GameOverScene');
-    });
 
     // Set up coin collection physics overlap
     this.setupCoinCollection();
+
+    // Set up exit detection physics overlap
+    this.setupExitDetection();
 
     // Start the game timer
     this.startGameTimer();
@@ -124,6 +117,24 @@ export class GameScene extends Phaser.Scene {
 
     // Set up overlap detection between player and coins
     this.physics.add.overlap(this.playerSprite, this.coinSprites, this.collectCoin, undefined, this);
+  }
+
+  /**
+   * Set up physics overlap detection for reaching the exit
+   */
+  private setupExitDetection() {
+    if (!this.playerSprite || !this.exitSprite) return;
+
+    // Set up overlap detection between player and exit
+    this.physics.add.overlap(this.playerSprite, this.exitSprite, this.reachExit, undefined, this);
+  }
+
+  /**
+   * Handle reaching the exit when player overlaps with exit sprite
+   */
+  private reachExit(player: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile, exit: Phaser.Types.Physics.Arcade.GameObjectWithBody | Phaser.Tilemaps.Tile) {
+    // Trigger level complete
+    this.levelComplete();
   }
 
   /**
@@ -382,6 +393,51 @@ export class GameScene extends Phaser.Scene {
     this.scene.start('GameOverScene');
   }
 
+  /**
+   * Check if the given score is a new high score
+   */
+  private isNewHighScore(score: number): boolean {
+    try {
+      const highScores = this.getHighScores();
+      // If no high scores exist, or this score is higher than the lowest high score, it's a new high score
+      return highScores.length < 10 || score > Math.min(...highScores);
+    } catch (error) {
+      console.warn('Error checking high scores:', error);
+      // If localStorage fails, assume it's a new high score
+      return true;
+    }
+  }
+
+  /**
+   * Save a high score to localStorage
+   */
+  private saveHighScore(score: number) {
+    try {
+      const highScores = this.getHighScores();
+      highScores.push(score);
+      highScores.sort((a, b) => b - a); // Sort descending
+      // Keep only top 10 scores
+      const topScores = highScores.slice(0, 10);
+      localStorage.setItem('pixelmaze_highscores', JSON.stringify(topScores));
+    } catch (error) {
+      console.warn('Error saving high score:', error);
+      // Continue without saving - don't crash the game
+    }
+  }
+
+  /**
+   * Get high scores from localStorage
+   */
+  private getHighScores(): number[] {
+    try {
+      const stored = localStorage.getItem('pixelmaze_highscores');
+      return stored ? JSON.parse(stored) : [];
+    } catch (error) {
+      console.warn('Error loading high scores:', error);
+      return [];
+    }
+  }
+
   private levelComplete() {
     // Disable input during level complete transition
     this.canMove = false;
@@ -397,8 +453,16 @@ export class GameScene extends Phaser.Scene {
       this.gameTimer = null;
     }
 
+    // Check if this is a new high score
+    const isNewHighScore = this.isNewHighScore(this.score);
+
+    // If it's a new high score, save it to localStorage
+    if (isNewHighScore) {
+      this.saveHighScore(this.score);
+    }
+
     // Transition to level complete scene
-    this.scene.start('LevelCompleteScene', { score: this.score, isNewHighScore: false });
+    this.scene.start('LevelCompleteScene', { score: this.score, isNewHighScore });
   }
 
   /**
