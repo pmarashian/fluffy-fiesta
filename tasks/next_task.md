@@ -1,10 +1,12 @@
-# Task 3 (Role: frontend-logic)
+# Task 4 (Role: frontend-logic)
 
-Description: Define core data model types and state container interfaces (GameState, HighScore, Settings, MazeData)
+Description: Implement procedural 21x21 maze generation producing a valid solvable maze with required entities
 
 Success Criteria:
-[ ] TypeScript types/interfaces exist for GameState, HighScore, Settings, MazeData
-[ ] Relationships between entities match PRD (e.g., GameState references MazeData, Settings, scoring/timer fields)
-[ ] Game state can be initialized to a valid default without runtime errors
+[ ] Maze generator outputs a 21x21 grid consistently
+[ ] Generated maze always has exactly one player start and one exit placed according to PRD rules
+[ ] Generated maze is solvable (path exists from start to exit)
+[ ] Coin placements follow PRD constraints (count/spacing/locations)
+[ ] Error state handling matches PRD (e.g., if generation fails, show specified error message)
 
-Dependencies: 2
+Dependencies: 3

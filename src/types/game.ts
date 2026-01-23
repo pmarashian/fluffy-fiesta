@@ -11,6 +11,12 @@ export interface Position {
   y: number;
 }
 
+// Coin data structure for maze generation
+export interface Coin {
+  id: string;
+  position: Position;
+}
+
 /**
  * MazeData represents the structure and configuration of a maze level
  */
@@ -33,6 +39,9 @@ export interface MazeData {
 
   /** End/goal position */
   endPosition: Position;
+
+  /** Coin positions for collection */
+  coinPositions: Coin[];
 
   /** Difficulty level (affects scoring, time limits, etc.) */
   difficulty: 'easy' | 'medium' | 'hard';
@@ -225,6 +234,7 @@ export function createDefaultMazeData(): MazeData {
     height,
     startPosition: { x: 1, y: 1 },
     endPosition: { x: width - 2, y: height - 2 },
+    coinPositions: [],
     difficulty: 'easy',
     hint: 'Find your way to the exit!'
   };

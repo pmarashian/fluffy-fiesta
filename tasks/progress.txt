@@ -35,3 +35,38 @@
 - Background process management in terminal requires careful cleanup
 - Always test both dev server startup and production build before committing
 
+## [Thu Jan 23 2026] - Task 3
+- Created src/types directory for organizing TypeScript interfaces
+- Defined comprehensive MazeData interface with grid structure, dimensions, start/end positions, difficulty, and metadata
+- Defined Settings interface with audio, graphics, controls, and gameplay configuration options
+- Defined HighScore interface with score entries, filtering, and player statistics
+- Defined GameState interface that references MazeData and Settings, including current player position, score, timer, progress, and power-ups
+- Created factory functions (createDefaultMazeData, createDefaultSettings, createDefaultHighScore, createDefaultGameState, createNewGameState) to ensure valid default initialization without runtime errors
+- Verified TypeScript compilation succeeds with no errors and proper type checking
+- Committed changes with proper git message format: "feat: TASK-3 - Define core data model types and state container interfaces"
+**Learnings for future iterations:**
+- TypeScript interfaces should be organized in dedicated type files for better maintainability
+- Factory functions for default state initialization prevent runtime errors and ensure type safety
+- Complex nested interfaces benefit from clear documentation and comprehensive default values
+- Game state interfaces should reference other data models rather than duplicating data structures
+- Position coordinates should use dedicated Position interface for consistency
+- Power-up and special ability states need both active status and duration tracking for proper game mechanics
+
+## [Thu Jan 23 2026] - Task 4
+- Extended MazeData interface to include coinPositions array with Coin type (id and position)
+- Implemented recursive backtracking maze generation algorithm for 21x21 grid
+- Added flood fill pathfinding validation to ensure maze solvability from start to exit
+- Implemented coin placement logic (5-10 coins randomly placed on floor tiles, excluding start/exit positions)
+- Added error handling with automatic retry for unsolvable mazes (regenerates with new seed)
+- Created comprehensive manual tests validating all PRD requirements
+- Verified 21x21 grid generation, correct start/exit placement, solvability, coin constraints, and reproducibility with seeds
+- All tests pass successfully with proper TypeScript compilation
+- Committed changes with proper git message format: "feat: TASK-4 - Implement procedural 21x21 maze generation with coin placement and pathfinding validation"
+**Learnings for future iterations:**
+- Recursive backtracking reliably generates solvable mazes when starting from a fully walled grid
+- Flood fill algorithm (BFS) is efficient for pathfinding validation in grid-based games
+- Seeded random generation enables reproducible maze creation for testing and debugging
+- Coin placement constraints (count, location exclusions) require careful validation logic
+- Error retry mechanisms with new seeds prevent infinite loops in procedural generation
+- Manual testing scripts are valuable for validation when full test frameworks aren't available
+
