@@ -53,28 +53,21 @@ export class GameScene extends Phaser.Scene {
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
 
-    // HUD Background
-    const hudBg = this.add.rectangle(0, 0, this.cameras.main.width, 40, 0x1E293B, 0.8);
-    hudBg.setOrigin(0, 0);
+    // HUD Background with rounded corners
+    const hudGraphics = this.add.graphics();
+    hudGraphics.fillStyle(0x1E293B, 0.8);
+    hudGraphics.fillRoundedRect(0, 0, this.cameras.main.width, 40, 4); // 4px rounded corners
 
-    // HUD - Timer (top left with background)
-    const timerBg = this.add.rectangle(8, 8, 120, 24, 0x1E293B, 0.8);
-    timerBg.setOrigin(0, 0);
-    timerBg.setStrokeStyle(1, 0x1E293B, 0.8);
-
-    this.timerText = this.add.text(16, 16, 'Time: 60.00', {
+    // HUD - Timer (top left with 8px padding)
+    this.timerText = this.add.text(8, 8, 'Time: 60.00', {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontStyle: 'bold'
     });
 
-    // HUD - Score (top right with background)
-    const scoreBg = this.add.rectangle(this.cameras.main.width - 128, 8, 120, 24, 0x1E293B, 0.8);
-    scoreBg.setOrigin(0, 0);
-    scoreBg.setStrokeStyle(1, 0x1E293B, 0.8);
-
-    this.scoreText = this.add.text(this.cameras.main.width - 16, 16, `Coins: ${this.score}`, {
+    // HUD - Score (top right with 8px padding)
+    this.scoreText = this.add.text(this.cameras.main.width - 8, 8, `Coins: ${this.score}`, {
       fontSize: '14px',
       color: '#FBBF24',
       fontFamily: '"Press Start 2P", "Courier New", monospace',

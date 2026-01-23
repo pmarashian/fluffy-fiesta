@@ -169,3 +169,22 @@
 - Double collection prevention requires tracking collected item IDs, not just positions
 - Factory functions for default state must initialize all new properties to prevent runtime errors
 
+## [Thu Jan 22 2026] - Task 10
+- Added physics overlap detection between player and exit sprite to trigger win condition when reaching exit
+- Implemented new high score checking logic that compares current score against top 10 scores in localStorage
+- Added high score persistence to localStorage with automatic sorting and limiting to top 10 scores
+- Removed test key handlers (SPACE for win, ESC for lose) since replaced with real game logic
+- Ensured timer starts on game begin and stops on game end (win/lose) per PRD requirements
+- Verified Level Complete scene shows correct UI copy ("You escaped!", score display, "New High Score!" when applicable)
+- Verified Game Over scene shows correct UI copy ("Time's up!") with proper button behavior
+- All win/lose conditions now properly transition to correct end-state scenes with clean state reset
+- TypeScript compilation succeeds and development server runs without errors
+- Committed changes with proper git message format: "feat: TASK-10 - Implement timer, win/lose conditions (exit reached / time expires), and end-state handling"
+**Learnings for future iterations:**
+- Phaser physics overlap works between physics-enabled player and regular sprites (exit doesn't need physics body)
+- Simple localStorage-based high score system sufficient for MVP without complex data structures
+- Game end conditions should disable input immediately to prevent state corruption during transitions
+- High score checking should be defensive against localStorage failures (graceful fallback)
+- Win/lose scene transitions should include all necessary data (score, high score status) in scene data parameter
+- Timer destruction is essential to prevent memory leaks and continued countdown after game end
+

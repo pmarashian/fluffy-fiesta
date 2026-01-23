@@ -1,11 +1,10 @@
-# Task 10 (Role: frontend-logic)
+# Task 11 (Role: frontend-ui)
 
-Description: Implement timer, win/lose conditions (exit reached / time expires), and end-state handling
+Description: Build HUD (score/coins/timer and any other PRD-specified indicators) with exact copy and colors
 
 Success Criteria:
-[ ] Timer starts/stops per PRD (e.g., on game start, on end)
-[ ] Reaching exit triggers win state with exact UI copy
-[ ] Timer expiry triggers lose state with exact UI copy
-[ ] Post-game actions (restart/menu) behave per PRD and reset state cleanly
+[ ] HUD shows all required fields (timer, score, coins, etc.)
+[ ] HUD updates in real time and matches PRD styling (hex colors, font, placement)
+[ ] HUD remains readable and correctly layered above gameplay
 
-Dependencies: 8, 9
+Dependencies: 6, 9, 10
