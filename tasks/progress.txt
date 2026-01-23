@@ -87,3 +87,22 @@
 - Pixel fonts like "Press Start 2P" require fallback fonts for better cross-platform compatibility
 - Scene cleanup happens automatically in Phaser, manual destroy overrides are not needed
 
+## [Thu Jan 22 2026] - Task 6
+- Added HUD background styling with #1E293B at 80% opacity, 8px padding, and 4px rounded corners for timer and coin counter elements
+- Updated timer display format to MM:SS as specified in PRD (previously showed decimal seconds)
+- Implemented 8px rounded corners for modal backgrounds in MenuScene using Phaser Graphics objects
+- Updated BootScene loading text to use "Press Start 2P" pixel font with #E6EEF6 color instead of Arial
+- Updated HTML body background color to match game background #0F172A and set pixel font as default
+- Verified all PRD color palette requirements are implemented across all UI elements
+- Verified pixel font typography is consistently applied throughout the application
+- Verified desktop layout follows PRD specifications with proper centering and spacing
+- All UI text strings match PRD copy exactly
+- TypeScript compilation succeeds without errors and development server runs successfully
+- Committed changes with proper git message format: "feat: TASK-6 - Implement UI/UX styling system (colors, typography, layout) per PRD"
+**Learnings for future iterations:**
+- Phaser rectangles don't support rounded corners natively - use Graphics.fillRoundedRect() for rounded backgrounds
+- HUD elements need explicit background styling to match design specifications
+- Timer formatting requires careful conversion from seconds to MM:SS display format
+- HTML body styling should match game canvas background for seamless appearance
+- Pixel fonts work best with monospace fallbacks for cross-platform compatibility
+

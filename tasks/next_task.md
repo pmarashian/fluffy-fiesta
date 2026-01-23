@@ -1,11 +1,11 @@
-# Task 5 (Role: frontend-logic)
+# Task 6 (Role: frontend-ui)
 
-Description: Create Phaser scenes structure: Boot/Preload, Main Menu, Game, Game Over/Win as needed per PRD
+Description: Implement UI/UX styling system (colors, typography, layout) per PRD
 
 Success Criteria:
-[ ] Scenes are separated and navigable via scene transitions
-[ ] Main Menu scene shows exact UI copy from PRD
-[ ] Starting a game transitions from Main Menu to Game scene reliably
-[ ] Returning to menu/reset flows work without stale state
+[ ] All specified hex colors are implemented and applied to the correct UI elements
+[ ] Pixel font typography is loaded and used as specified
+[ ] Desktop layout notes from PRD are reflected (positioning, spacing, alignment)
+[ ] UI text strings exactly match PRD copy
 
-Dependencies: 2, 3
+Dependencies: 5

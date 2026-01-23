@@ -18,7 +18,15 @@ export class GameScene extends Phaser.Scene {
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
 
-    // HUD - Timer (top left)
+    // HUD Background
+    const hudBg = this.add.rectangle(0, 0, this.cameras.main.width, 40, 0x1E293B, 0.8);
+    hudBg.setOrigin(0, 0);
+
+    // HUD - Timer (top left with background)
+    const timerBg = this.add.rectangle(8, 8, 120, 24, 0x1E293B, 0.8);
+    timerBg.setOrigin(0, 0);
+    timerBg.setStrokeStyle(1, 0x1E293B, 0.8);
+
     this.timerText = this.add.text(16, 16, 'Time: 60.00', {
       fontSize: '14px',
       color: '#E6EEF6',
@@ -26,7 +34,11 @@ export class GameScene extends Phaser.Scene {
       fontStyle: 'bold'
     });
 
-    // HUD - Score (top right)
+    // HUD - Score (top right with background)
+    const scoreBg = this.add.rectangle(this.cameras.main.width - 128, 8, 120, 24, 0x1E293B, 0.8);
+    scoreBg.setOrigin(0, 0);
+    scoreBg.setStrokeStyle(1, 0x1E293B, 0.8);
+
     this.scoreText = this.add.text(this.cameras.main.width - 16, 16, 'Coins: 0', {
       fontSize: '14px',
       color: '#FBBF24',
@@ -64,7 +76,9 @@ export class GameScene extends Phaser.Scene {
     // Update timer display
     if (this.timerText) {
       const seconds = Math.max(0, this.timeRemaining);
-      const displayTime = seconds < 10 ? seconds.toFixed(2) : seconds.toFixed(0);
+      const minutes = Math.floor(seconds / 60);
+      const remainingSeconds = Math.floor(seconds % 60);
+      const displayTime = `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
       const color = seconds < 10 ? '#EF4444' : '#E6EEF6'; // Red when < 10 seconds
 
       this.timerText.setText(`Time: ${displayTime}`);

@@ -102,15 +102,22 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private showHighScoresModal() {
-    // Create modal background
-    const modalBg = this.add.rectangle(
-      this.cameras.main.width / 2,
-      this.cameras.main.height / 2,
+    // Create modal background with rounded corners
+    const modalBg = this.add.graphics();
+    modalBg.fillStyle(0x1E293B, 0.9);
+    modalBg.fillRoundedRect(
+      this.cameras.main.width / 2 - 200,
+      this.cameras.main.height / 2 - 150,
       400,
       300,
-      0x1E293B,
-      0.9
-    ).setInteractive();
+      8
+    );
+    modalBg.setInteractive(new Phaser.Geom.Rectangle(
+      this.cameras.main.width / 2 - 200,
+      this.cameras.main.height / 2 - 150,
+      400,
+      300
+    ), Phaser.Geom.Rectangle.Contains);
 
     // Modal title
     const titleText = this.add.text(
@@ -167,15 +174,22 @@ export class MenuScene extends Phaser.Scene {
   }
 
   private showSettingsModal() {
-    // Create modal background
-    const modalBg = this.add.rectangle(
-      this.cameras.main.width / 2,
-      this.cameras.main.height / 2,
+    // Create modal background with rounded corners
+    const modalBg = this.add.graphics();
+    modalBg.fillStyle(0x1E293B, 0.9);
+    modalBg.fillRoundedRect(
+      this.cameras.main.width / 2 - 200,
+      this.cameras.main.height / 2 - 175,
       400,
       350,
-      0x1E293B,
-      0.9
-    ).setInteractive();
+      8
+    );
+    modalBg.setInteractive(new Phaser.Geom.Rectangle(
+      this.cameras.main.width / 2 - 200,
+      this.cameras.main.height / 2 - 175,
+      400,
+      350
+    ), Phaser.Geom.Rectangle.Contains);
 
     // Modal title
     const titleText = this.add.text(

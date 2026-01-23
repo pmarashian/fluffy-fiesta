@@ -17,8 +17,8 @@ export class BootScene extends Phaser.Scene {
 
     const loadingText = this.add.text(width/2, height/2 - 50, 'Loading...', {
       fontSize: '20px',
-      color: '#ffffff',
-      fontFamily: 'Arial'
+      color: '#E6EEF6',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5, 0.5);
 
     this.load.on('progress', (value: number) => {
