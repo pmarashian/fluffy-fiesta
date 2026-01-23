@@ -1,10 +1,10 @@
-# Task 2 (Role: frontend-logic)
+# Task 3 (Role: frontend-logic)
 
-Description: Initialize PixelMaze project scaffold with Vite + TypeScript and Phaser entrypoint
+Description: Define core data model types and state container interfaces (GameState, HighScore, Settings, MazeData)
 
 Success Criteria:
-[ ] Repository builds and runs a Vite dev server without errors
-[ ] TypeScript compilation succeeds with no type errors
-[ ] Phaser game boots to a blank scene in the browser
+[ ] TypeScript types/interfaces exist for GameState, HighScore, Settings, MazeData
+[ ] Relationships between entities match PRD (e.g., GameState references MazeData, Settings, scoring/timer fields)
+[ ] Game state can be initialized to a valid default without runtime errors
 
-Dependencies: 1
+Dependencies: 2
