@@ -352,10 +352,16 @@
         13,
         14
       ],
-      "completed": false,
+      "completed": true,
       "started_at": "2026-01-23T03:41:11.014Z",
-      "completed_at": null,
-      "output": null
+      "completed_at": "2026-01-23T03:44:14.264Z",
+      "output": "<ralph>COMPLETE</ralph><ralph>COMPLETE</ralph>",
+      "stats": {
+        "duration_ms": 183249,
+        "iterations": 1,
+        "tool_calls": 3,
+        "error_count": 0
+      }
     }
   ]
 }
