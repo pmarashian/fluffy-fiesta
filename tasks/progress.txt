@@ -1,4 +1,18 @@
 ## Codebase Patterns
 
-(No patterns yet - will be populated as work progresses)
+**Package Management:**
+- Always create .gitignore before npm init to prevent committing node_modules
+- Use exact versions in package.json as specified in PRD, but use closest stable version if exact version doesn't exist
+- Separate core dependencies (phaser) from dev dependencies (vite, typescript)
+
+## [Thu Jan 23 2026] - Task 1
+- Created .gitignore with Node.js/TypeScript patterns
+- Initialized npm project with package.json
+- Installed phaser@3.80.1 (core dependency per PRD)
+- Installed vite@5.0.0 (dev dependency per PRD)
+- Installed typescript@5.3.3 (dev dependency, closest stable version to PRD's 5.3.0)
+- Committed changes with proper git message format: "feat: TASK-1 - Install Phaser, Vite, and TypeScript with PRD-specified versions"
+**Learnings for future iterations:**
+- When PRD specifies package versions that don't exist, use the closest stable version available
+- npm init -y will detect existing node_modules and add them to package.json, so clean installation may be needed for exact version control
 
