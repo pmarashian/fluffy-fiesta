@@ -55,26 +55,32 @@ export class GameScene extends Phaser.Scene {
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
 
-    // HUD Background with rounded corners
-    const hudGraphics = this.add.graphics();
-    hudGraphics.fillStyle(0x1E293B, 0.8);
-    hudGraphics.fillRoundedRect(0, 0, this.cameras.main.width, 40, 4); // 4px rounded corners
+    // HUD creation with error handling
+    try {
+      // HUD Background with rounded corners
+      const hudGraphics = this.add.graphics();
+      hudGraphics.fillStyle(0x1E293B, 0.8);
+      hudGraphics.fillRoundedRect(0, 0, this.cameras.main.width, 40, 4); // 4px rounded corners
 
-    // HUD - Timer (top left with 8px padding)
-    this.timerText = this.add.text(8, 8, 'Time: 60.00', {
-      fontSize: '14px',
-      color: '#E6EEF6',
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontStyle: 'bold'
-    });
+      // HUD - Timer (top left with 8px padding)
+      this.timerText = this.add.text(8, 8, 'Time: 60.00', {
+        fontSize: '14px',
+        color: '#E6EEF6',
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontStyle: 'bold'
+      });
 
-    // HUD - Score (top right with 8px padding)
-    this.scoreText = this.add.text(this.cameras.main.width - 8, 8, `Coins: ${this.score}`, {
-      fontSize: '14px',
-      color: '#FBBF24',
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontStyle: 'bold'
-    }).setOrigin(1, 0);
+      // HUD - Score (top right with 8px padding)
+      this.scoreText = this.add.text(this.cameras.main.width - 8, 8, `Coins: ${this.score}`, {
+        fontSize: '14px',
+        color: '#FBBF24',
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontStyle: 'bold'
+      }).setOrigin(1, 0);
+    } catch (error) {
+      console.error('HUD rendering failed.');
+      // Continue without HUD - game is still playable
+    }
 
     // Initialize maze data
     this.initializeMaze();
@@ -104,6 +110,23 @@ export class GameScene extends Phaser.Scene {
     this.wasdKeys.A = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.wasdKeys.S = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.wasdKeys.D = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+
+    // Add general key input listener for unrecognized keys
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+      // Check if this is a movement key we recognize
+      const isRecognizedKey =
+        event.key === 'w' || event.key === 'W' ||
+        event.key === 'a' || event.key === 'A' ||
+        event.key === 's' || event.key === 'S' ||
+        event.key === 'd' || event.key === 'D' ||
+        event.key === 'ArrowUp' || event.key === 'ArrowDown' ||
+        event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+
+      // If not recognized and not a system key, log warning
+      if (!isRecognizedKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+        console.warn(`Unknown input key: ${event.key}`);
+      }
+    });
   }
 
   /**
@@ -115,6 +138,21 @@ export class GameScene extends Phaser.Scene {
     // Calculate maze dimensions
     const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
     const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+
+    // Check if viewport is too small to display full maze
+    const viewportWidth = this.cameras.main.width;
+    const viewportHeight = this.cameras.main.height - 40; // Account for HUD height
+
+    if (viewportWidth < mazePixelWidth || viewportHeight < mazePixelHeight) {
+      console.warn('Viewport too small; scaling maze to fit.');
+      // Calculate scale factor to fit maze in viewport while maintaining aspect ratio
+      const scaleX = viewportWidth / mazePixelWidth;
+      const scaleY = viewportHeight / mazePixelHeight;
+      const scale = Math.min(scaleX, scaleY);
+
+      // Apply scaling to the entire scene
+      this.cameras.main.setZoom(scale);
+    }
 
     // Set camera bounds to prevent showing outside the maze world
     // Camera bounds are set to the maze dimensions, preventing camera from showing beyond maze edges
@@ -424,21 +462,29 @@ export class GameScene extends Phaser.Scene {
   }
 
   private startGameTimer() {
-    this.gameTimer = this.time.addEvent({
-      delay: 100, // Update every 100ms for smooth countdown
-      callback: () => {
-        this.timeRemaining -= 0.1;
-        if (this.timeRemaining <= 0) {
-          this.timeRemaining = 0;
-          if (this.gameTimer) {
-            this.gameTimer.destroy();
+    try {
+      this.gameTimer = this.time.addEvent({
+        delay: 100, // Update every 100ms for smooth countdown
+        callback: () => {
+          this.timeRemaining -= 0.1;
+          if (this.timeRemaining <= 0) {
+            this.timeRemaining = 0;
+            if (this.gameTimer) {
+              this.gameTimer.destroy();
+            }
+            this.gameOver();
           }
-          this.gameOver();
-        }
-      },
-      callbackScope: this,
-      loop: true
-    });
+        },
+        callbackScope: this,
+        loop: true
+      });
+    } catch (error) {
+      console.error('Timer initialization failed; using default 60s.');
+      // Fallback to default 60 second timer
+      this.timeRemaining = 60;
+      // Try to set up a basic timer using setTimeout as fallback
+      setTimeout(() => this.gameOver(), 60000);
+    }
   }
 
   private gameOver() {

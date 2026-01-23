@@ -68,14 +68,14 @@ function validateHighScore(data: any): data is HighScore {
   if (typeof data.maxEntries !== 'number') return false;
 
   // Validate each entry
-  for (const entry of data.entries) {
+  for (const entry of (data.entries as any[])) {
     if (!entry || typeof entry !== 'object') return false;
-    if (typeof entry.playerName !== 'string') return false;
-    if (typeof entry.score !== 'number') return false;
-    if (typeof entry.timeMs !== 'number') return false;
-    if (typeof entry.mazeId !== 'string') return false;
-    if (!['easy', 'medium', 'hard'].includes(entry.difficulty)) return false;
-    if (!(entry.dateAchieved instanceof Date) && typeof entry.dateAchieved !== 'string') return false;
+    if (typeof (entry as any).playerName !== 'string') return false;
+    if (typeof (entry as any).score !== 'number') return false;
+    if (typeof (entry as any).timeMs !== 'number') return false;
+    if (typeof (entry as any).mazeId !== 'string') return false;
+    if (!['easy', 'medium', 'hard'].includes((entry as any).difficulty)) return false;
+    if (!((entry as any).dateAchieved instanceof Date) && typeof (entry as any).dateAchieved !== 'string') return false;
   }
 
   return true;
@@ -145,12 +145,12 @@ export class PersistenceService {
       const parsed = safeJsonParse(stored, null);
       if (validateHighScore(parsed)) {
         // Ensure dates are Date objects
-        parsed.entries.forEach((entry: HighScoreEntry) => {
+        (parsed as HighScore).entries.forEach((entry: HighScoreEntry) => {
           if (typeof entry.dateAchieved === 'string') {
             entry.dateAchieved = new Date(entry.dateAchieved);
           }
         });
-        return parsed;
+        return parsed as HighScore;
       } else {
         console.warn('Invalid high scores data, using defaults');
         return createDefaultHighScore();

@@ -3,7 +3,7 @@ import { Settings } from '../types/game';
 import { PersistenceService } from '../utils/persistence';
 
 export class MenuScene extends Phaser.Scene {
-  private settings: Settings;
+  private settings!: Settings;
 
   constructor() {
     super('MenuScene');
@@ -15,6 +15,15 @@ export class MenuScene extends Phaser.Scene {
 
     // Set background color
     this.cameras.main.setBackgroundColor('#0F172A');
+
+    // Check localStorage availability
+    try {
+      const testKey = '__localStorage_test__';
+      localStorage.setItem(testKey, 'test');
+      localStorage.removeItem(testKey);
+    } catch (error) {
+      console.warn('localStorage not available; high scores will not persist.');
+    }
 
     // Load settings from persistence
     this.settings = PersistenceService.loadSettings();

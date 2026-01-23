@@ -1,10 +1,10 @@
-# Task 13 (Role: frontend-logic)
+# Task 14 (Role: frontend-logic)
 
-Description: Persist high scores and settings locally according to data model
+Description: Implement PRD-specified error states and user-facing messages across flows
 
 Success Criteria:
-[ ] HighScore persists across page reloads (e.g., localStorage)
-[ ] Settings persist across page reloads
-[ ] Data migrations/validation prevent crashes on corrupted/old saved data (fallback to defaults)
+[ ] All PRD-listed error messages are present with exact strings
+[ ] Error conditions are reachable only when appropriate and recover gracefully
+[ ] No uncaught exceptions during typical gameplay or reset flows
 
-Dependencies: 3, 10
+Dependencies: 4, 5, 10
