@@ -6,6 +6,7 @@ export class GameScene extends Phaser.Scene {
   private player?: Phaser.Physics.Arcade.Sprite;
   private walls?: Phaser.Physics.Arcade.StaticGroup;
   private coins?: Phaser.Physics.Arcade.Group;
+  private exit?: Phaser.Physics.Arcade.StaticGroup;
   private wasdKeys?: {
     W: Phaser.Input.Keyboard.Key;
     A: Phaser.Input.Keyboard.Key;
@@ -116,6 +117,13 @@ export class GameScene extends Phaser.Scene {
       }, undefined, this);
     }
 
+    // Add overlap detection for exit (level completion)
+    if (this.exit) {
+      this.physics.add.overlap(this.player, this.exit, (player, exit) => {
+        this.completeLevel();
+      }, undefined, this);
+    }
+
     // Set up WASD input
     if (this.input.keyboard) {
       this.wasdKeys = {
@@ -134,38 +142,28 @@ export class GameScene extends Phaser.Scene {
       });
     }
 
-    // Add game UI
-    const scoreText = this.add.text(16, 16, `Score: ${this.gameState.score}`, {
+    // Create HUD overlay at top of screen
+    try {
+      this.createHUD();
+    } catch (error) {
+      console.error('HUD rendering failed.');
+      // Continue game without HUD
+    }
+
+    // Add remaining game UI (score and level)
+    const scoreText = this.add.text(16, 80, `Score: ${this.gameState.score}`, {
       fontSize: '24px',
       color: '#ffffff'
     });
 
-    const timeText = this.add.text(16, 48, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
+    const levelText = this.add.text(16, 112, `Level: ${this.gameState.current_level}`, {
       fontSize: '24px',
       color: '#ffffff'
     });
-
-    const levelText = this.add.text(16, 80, `Level: ${this.gameState.current_level}`, {
-      fontSize: '24px',
-      color: '#ffffff'
-    });
-
-    // Add coin counter on the right side of HUD at top
-    const coinText = this.add.text(
-      this.cameras.main.width - 16,
-      16,
-      `Coins: ${this.gameState.coins_collected.length}`,
-      {
-        fontSize: '24px',
-        color: '#FBBF24'
-      }
-    ).setOrigin(1, 0); // Anchor to top-right
 
     // Store UI references for updates
     this.data.set('scoreText', scoreText);
-    this.data.set('timeText', timeText);
     this.data.set('levelText', levelText);
-    this.data.set('coinText', coinText);
   }
 
   private createMaze(): void {
@@ -178,6 +176,9 @@ export class GameScene extends Phaser.Scene {
 
     // Create coins physics group
     this.coins = this.physics.add.group();
+
+    // Create exit physics group
+    this.exit = this.physics.add.staticGroup();
 
     // Create maze walls and floors
     for (let y = 0; y < this.mazeData.height; y++) {
@@ -237,6 +238,68 @@ export class GameScene extends Phaser.Scene {
       tileSize,
       0x00ff00 // Green exit
     );
+    this.exit!.add(exitRect);
+  }
+
+  /**
+   * Creates the HUD overlay at the top of the screen
+   */
+  private createHUD(): void {
+    if (!this.gameState) {
+      throw new Error('Game state not available for HUD creation');
+    }
+
+    const cameraWidth = this.cameras.main.width;
+    const hudHeight = 40;
+    const padding = 8;
+
+    // Create HUD background rectangle
+    const hudBackground = this.add.rectangle(
+      cameraWidth / 2, // Center horizontally
+      hudHeight / 2,   // Center vertically at top
+      cameraWidth,     // Full width
+      hudHeight,       // Fixed height
+      0x1E293B         // Background color #1E293B
+    );
+    hudBackground.setAlpha(0.8); // 80% opacity
+
+    // Add rounded corners by creating a graphics object
+    const graphics = this.add.graphics();
+    graphics.fillStyle(0x1E293B, 0.8);
+    graphics.fillRoundedRect(0, 0, cameraWidth, hudHeight, 4); // 4px rounded corners
+    graphics.generateTexture('hud-background', cameraWidth, hudHeight);
+    graphics.destroy();
+
+    // Replace rectangle with rounded texture
+    hudBackground.destroy();
+    const hudSprite = this.add.sprite(cameraWidth / 2, hudHeight / 2, 'hud-background');
+
+    // Create timer text on the left side (with padding)
+    const timeText = this.add.text(
+      padding,
+      hudHeight / 2,
+      `Time: ${this.formatTime(this.gameState.time_remaining)}`,
+      {
+        fontSize: '20px',
+        color: '#ffffff'
+      }
+    ).setOrigin(0, 0.5); // Left-align, center vertically
+
+    // Create coin counter on the right side (with padding)
+    const coinText = this.add.text(
+      cameraWidth - padding,
+      hudHeight / 2,
+      `Coins: ${this.gameState.coins_collected.length}`,
+      {
+        fontSize: '20px',
+        color: '#FBBF24'
+      }
+    ).setOrigin(1, 0.5); // Right-align, center vertically
+
+    // Store HUD references for updates
+    this.data.set('hudBackground', hudSprite);
+    this.data.set('timeText', timeText);
+    this.data.set('coinText', coinText);
   }
 
   /**
@@ -267,12 +330,27 @@ export class GameScene extends Phaser.Scene {
       scoreText.setText(`Score: ${this.gameState.score}`);
     }
 
-    const coinText = this.data.get('coinText') as Phaser.GameObjects.Text;
-    if (coinText) {
-      coinText.setText(`Coins: ${this.gameState.coins_collected.length}`);
+    // Update HUD coin counter
+    const hudCoinText = this.data.get('coinText') as Phaser.GameObjects.Text;
+    if (hudCoinText) {
+      hudCoinText.setText(`Coins: ${this.gameState.coins_collected.length}`);
     }
 
     console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}, Coins: ${this.gameState.coins_collected.length}`);
+  }
+
+  /**
+   * Handles level completion when player reaches the exit
+   */
+  private completeLevel(): void {
+    if (!this.gameState) return;
+
+    console.log('Level completed! Final score:', this.gameState.score);
+
+    // Transition to LevelCompleteScene with final score
+    this.scene.start('LevelCompleteScene', {
+      finalScore: this.gameState.score
+    });
   }
 
   update(time: number, delta: number): void {
