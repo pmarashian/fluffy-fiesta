@@ -25,6 +25,17 @@ export class GameScene extends Phaser.Scene {
       color: '#cccccc',
       fontFamily: 'Arial'
     }).setOrigin(0.5);
+
+    // Add test seam for automated testing
+    (window as any).__TEST__ = {
+      ready: true,
+      sceneKey: 'GameScene',
+      state: () => ({
+        scene: 'GameScene',
+        title: 'Pixel Game',
+        subtitle: 'Phaser 3 + TypeScript + Vite'
+      })
+    };
   }
 
 
