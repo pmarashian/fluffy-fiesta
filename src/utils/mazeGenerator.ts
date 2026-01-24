@@ -19,7 +19,26 @@ export function generateMaze(seed?: number): MazeData {
   }
 
   // Set up random number generator for reproducible results
-  const random = seed !== undefined ? new Phaser.Math.RandomDataGenerator([seed.toString()]) : Phaser.Math.RND;
+  let random: Phaser.Math.RandomDataGenerator;
+  if (seed !== undefined) {
+    try {
+      random = new Phaser.Math.RandomDataGenerator([seed.toString()]);
+    } catch (e) {
+      // Fallback to Math.random for browser compatibility
+      random = {
+        between: (min: number, max: number) => Math.floor(Math.random() * (max - min)) + min
+      } as any;
+    }
+  } else {
+    try {
+      random = Phaser.Math.RND;
+    } catch (e) {
+      // Fallback to Math.random
+      random = {
+        between: (min: number, max: number) => Math.floor(Math.random() * (max - min)) + min
+      } as any;
+    }
+  }
 
   // Start position (top-left area)
   const startX = 1;
@@ -100,13 +119,8 @@ function shuffleDirections(random: Phaser.Math.RandomDataGenerator): number[][] 
     [-1, 0]  // West
   ];
 
-  // Fisher-Yates shuffle
-  for (let i = directions.length - 1; i > 0; i--) {
-    const j = Math.floor(random.between(0, i + 1));
-    [directions[i], directions[j]] = [directions[j], directions[i]];
-  }
-
-  return directions;
+  // Simple shuffle using sort with random comparator
+  return directions.sort(() => random.between(0, 2) - 1);
 }
 
 /**

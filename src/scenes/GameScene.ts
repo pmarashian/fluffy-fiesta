@@ -27,6 +27,7 @@ export class GameScene extends Phaser.Scene {
     }).setOrigin(0.5);
   }
 
+
   update(time: number, delta: number) {
     // Game logic here
   }
