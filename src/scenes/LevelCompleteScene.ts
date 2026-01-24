@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
 
 // Extend window interface for test seam
 declare global {
@@ -110,6 +111,9 @@ export default class LevelCompleteScene extends Phaser.Scene {
       this.handleMainMenu();
     });
 
+    // Check and save high score
+    this.checkAndSaveHighScore();
+
     // Setup test seam for browser verification
     if (typeof window !== 'undefined') {
       window.__TEST__ = {
@@ -132,13 +136,44 @@ export default class LevelCompleteScene extends Phaser.Scene {
           main_menu_button_text: this.mainMenuButton.text,
           main_menu_button_color: this.mainMenuButton.style.color,
           main_menu_button_position: { x: this.mainMenuButton.x, y: this.mainMenuButton.y },
-          background_overlay_exists: true
+          background_overlay_exists: true,
+          high_scores_enabled: true
         }),
         commands: {
           clickPlayAgain: () => this.handlePlayAgain(),
-          clickMainMenu: () => this.handleMainMenu()
+          clickMainMenu: () => this.handleMainMenu(),
+          getHighScores: () => getHighScores(),
+          checkAndSaveHighScore: () => this.checkAndSaveHighScore(),
+          isNewHighScore: () => {
+            const currentScore = this.gameState.score;
+            const existingHighScores = getHighScores();
+            return existingHighScores.length === 0 ||
+                   existingHighScores.length < 10 ||
+                   currentScore > existingHighScores[existingHighScores.length - 1].score;
+          }
         }
       };
+    }
+  }
+
+  private checkAndSaveHighScore(): void {
+    const currentScore = this.gameState.score;
+    const currentLevel = this.gameState.current_level;
+
+    // Get existing high scores
+    const existingHighScores = getHighScores();
+
+    // Check if current score is a new high score
+    // Either no existing high scores, or current score is higher than the lowest top 10 score
+    const isNewHighScore = existingHighScores.length === 0 ||
+                          existingHighScores.length < 10 ||
+                          currentScore > existingHighScores[existingHighScores.length - 1].score;
+
+    if (isNewHighScore) {
+      console.log(`New high score achieved! Score: ${currentScore}, Level: ${currentLevel}`);
+      saveHighScore(currentScore, currentLevel);
+    } else {
+      console.log(`Score ${currentScore} did not qualify as a high score.`);
     }
   }
 
