@@ -21,6 +21,9 @@ export default class SettingsScene extends Phaser.Scene {
   private sfxSliderBar!: Phaser.GameObjects.Graphics;
   private sfxSliderKnob!: Phaser.GameObjects.Rectangle;
   private sfxValueText!: Phaser.GameObjects.Text;
+  private controlSchemeLabel!: Phaser.GameObjects.Text;
+  private wasdButton!: Phaser.GameObjects.Text;
+  private arrowsButton!: Phaser.GameObjects.Text;
 
   private settings!: Settings;
   private isDraggingMusicSlider: boolean = false;
@@ -126,11 +129,41 @@ export default class SettingsScene extends Phaser.Scene {
     });
     this.sfxValueText.setOrigin(1, 0.5);
 
-    // Setup slider interactions
+    // Control Scheme Section
+    this.controlSchemeLabel = this.add.text(centerX - 150, centerY + 80, 'Control Scheme:', {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '14px',
+      color: '#E6EEF6',
+      align: 'left'
+    });
+    this.controlSchemeLabel.setOrigin(0, 0.5);
+
+    // WASD Button
+    this.wasdButton = this.add.text(centerX - 50, centerY + 80, 'WASD', {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '14px',
+      color: this.settings.control_scheme === 'wasd' ? '#0EA5A4' : '#64748B',
+      align: 'center'
+    });
+    this.wasdButton.setOrigin(0.5, 0.5);
+    this.wasdButton.setInteractive({ useHandCursor: true });
+
+    // Arrow Keys Button
+    this.arrowsButton = this.add.text(centerX + 50, centerY + 80, 'Arrow Keys', {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '14px',
+      color: this.settings.control_scheme === 'arrows' ? '#0EA5A4' : '#64748B',
+      align: 'center'
+    });
+    this.arrowsButton.setOrigin(0.5, 0.5);
+    this.arrowsButton.setInteractive({ useHandCursor: true });
+
+    // Setup slider interactions and control scheme interactions
     this.setupSliderInteractions();
+    this.setupControlSchemeInteractions();
 
     // Back button
-    this.backButton = this.add.text(centerX, centerY + 120, 'Back', {
+    this.backButton = this.add.text(centerX, centerY + 140, 'Back', {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '18px',
       color: '#94A3B8',
@@ -177,13 +210,21 @@ export default class SettingsScene extends Phaser.Scene {
           sfx_slider_value: this.settings.sfx_volume,
           sfx_slider_display_value: this.sfxValueText.text,
           music_label_text: this.musicLabel.text,
-          sfx_label_text: this.sfxLabel.text
+          sfx_label_text: this.sfxLabel.text,
+          control_scheme_rendered: true,
+          control_scheme_label_text: this.controlSchemeLabel.text,
+          control_scheme_current: this.settings.control_scheme,
+          wasd_button_text: this.wasdButton.text,
+          wasd_button_color: this.wasdButton.style.color,
+          arrows_button_text: this.arrowsButton.text,
+          arrows_button_color: this.arrowsButton.style.color
         }),
         commands: {
           clickBack: () => this.handleBack(),
           getSettings: () => this.settings,
           setMusicVolume: (volume: number) => this.setMusicVolume(volume),
-          setSfxVolume: (volume: number) => this.setSfxVolume(volume)
+          setSfxVolume: (volume: number) => this.setSfxVolume(volume),
+          setControlScheme: (scheme: 'wasd' | 'arrows') => this.setControlScheme(scheme)
         }
       };
     }
@@ -224,6 +265,37 @@ export default class SettingsScene extends Phaser.Scene {
     this.input.on('pointerup', () => {
       this.isDraggingMusicSlider = false;
       this.isDraggingSfxSlider = false;
+    });
+  }
+
+  private setupControlSchemeInteractions(): void {
+    // WASD button click handler
+    this.wasdButton.on('pointerdown', () => {
+      this.setControlScheme('wasd');
+    });
+
+    // Arrow Keys button click handler
+    this.arrowsButton.on('pointerdown', () => {
+      this.setControlScheme('arrows');
+    });
+
+    // Hover effects for buttons
+    this.wasdButton.on('pointerover', () => {
+      if (this.settings.control_scheme !== 'wasd') {
+        this.wasdButton.setScale(1.05);
+      }
+    });
+    this.wasdButton.on('pointerout', () => {
+      this.wasdButton.setScale(1.0);
+    });
+
+    this.arrowsButton.on('pointerover', () => {
+      if (this.settings.control_scheme !== 'arrows') {
+        this.arrowsButton.setScale(1.05);
+      }
+    });
+    this.arrowsButton.on('pointerout', () => {
+      this.arrowsButton.setScale(1.0);
     });
   }
 
@@ -282,6 +354,18 @@ export default class SettingsScene extends Phaser.Scene {
     this.sfxValueText.setText(`${Math.round(volume * 100)}%`);
 
     // Save settings and update audio manager
+    this.saveAndApplySettings();
+  }
+
+  private setControlScheme(scheme: 'wasd' | 'arrows'): void {
+    // Update settings
+    this.settings.control_scheme = scheme;
+
+    // Update button colors
+    this.wasdButton.setColor(scheme === 'wasd' ? '#0EA5A4' : '#64748B');
+    this.arrowsButton.setColor(scheme === 'arrows' ? '#0EA5A4' : '#64748B');
+
+    // Save settings
     this.saveAndApplySettings();
   }
 

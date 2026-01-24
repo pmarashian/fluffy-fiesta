@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { GameState } from '../types/GameState';
 import { MazeData } from '../types/MazeData';
 import { generateMaze, placeCoins } from '../utils/mazeGenerator';
+import { loadSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
 
 // Extend window interface for test seam
 declare global {
@@ -13,6 +15,7 @@ declare global {
 export default class GameScene extends Phaser.Scene {
   private gameState!: GameState;
   private mazeData!: MazeData;
+  private settings!: Settings;
   private timerText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private hudBackground!: Phaser.GameObjects.Graphics;
@@ -52,6 +55,9 @@ export default class GameScene extends Phaser.Scene {
 
   create() {
     console.log('GameScene: Create phase');
+
+    // Load settings
+    this.settings = loadSettings();
 
     // Generate maze with random seed
     const mazeData = generateMaze(this.gameState.maze_seed);
@@ -110,6 +116,8 @@ export default class GameScene extends Phaser.Scene {
           total_coins: this.mazeData.coin_positions.length,
           exit_detection_enabled: true,
           exit_position: this.mazeData.exit_position,
+          control_scheme_loaded: true,
+          control_scheme_setting: this.settings.control_scheme,
           hud_rendered: true,
           hud_background_color: '#1E293B',
           hud_background_opacity: 0.8,
@@ -349,8 +357,13 @@ export default class GameScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
 
-      // Define valid movement keys
-      const validKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+      // Define valid movement keys based on control scheme
+      let validKeys: string[];
+      if (this.settings.control_scheme === 'wasd') {
+        validKeys = ['w', 'a', 's', 'd'];
+      } else {
+        validKeys = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+      }
 
       // Check if this is an unknown key (not a movement key)
       if (!validKeys.includes(key)) {
@@ -557,37 +570,77 @@ export default class GameScene extends Phaser.Scene {
     let moved = false;
     let direction = '';
 
-    // Handle horizontal movement (A/D keys or Left/Right arrows)
-    if (this.wasdKeys.A.isDown || this.cursors.left.isDown) {
-      const newX = this.playerSprite.x - moveDistance;
-      if (!this.checkCollision(newX, this.playerSprite.y)) {
-        this.playerSprite.x = newX;
-        moved = true;
-        direction = 'left';
+    // Handle horizontal movement based on control scheme
+    if (this.settings.control_scheme === 'wasd') {
+      // WASD controls
+      if (this.wasdKeys.A.isDown) {
+        const newX = this.playerSprite.x - moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'left';
+        }
+      } else if (this.wasdKeys.D.isDown) {
+        const newX = this.playerSprite.x + moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'right';
+        }
       }
-    } else if (this.wasdKeys.D.isDown || this.cursors.right.isDown) {
-      const newX = this.playerSprite.x + moveDistance;
-      if (!this.checkCollision(newX, this.playerSprite.y)) {
-        this.playerSprite.x = newX;
-        moved = true;
-        direction = 'right';
+    } else {
+      // Arrow key controls
+      if (this.cursors.left.isDown) {
+        const newX = this.playerSprite.x - moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'left';
+        }
+      } else if (this.cursors.right.isDown) {
+        const newX = this.playerSprite.x + moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'right';
+        }
       }
     }
 
-    // Handle vertical movement (W/S keys or Up/Down arrows)
-    if (this.wasdKeys.W.isDown || this.cursors.up.isDown) {
-      const newY = this.playerSprite.y - moveDistance;
-      if (!this.checkCollision(this.playerSprite.x, newY)) {
-        this.playerSprite.y = newY;
-        moved = true;
-        direction = 'up';
+    // Handle vertical movement based on control scheme
+    if (this.settings.control_scheme === 'wasd') {
+      // WASD controls
+      if (this.wasdKeys.W.isDown) {
+        const newY = this.playerSprite.y - moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'up';
+        }
+      } else if (this.wasdKeys.S.isDown) {
+        const newY = this.playerSprite.y + moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'down';
+        }
       }
-    } else if (this.wasdKeys.S.isDown || this.cursors.down.isDown) {
-      const newY = this.playerSprite.y + moveDistance;
-      if (!this.checkCollision(this.playerSprite.x, newY)) {
-        this.playerSprite.y = newY;
-        moved = true;
-        direction = 'down';
+    } else {
+      // Arrow key controls
+      if (this.cursors.up.isDown) {
+        const newY = this.playerSprite.y - moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'up';
+        }
+      } else if (this.cursors.down.isDown) {
+        const newY = this.playerSprite.y + moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'down';
+        }
       }
     }
 
