@@ -204,6 +204,11 @@ export default class GameScene extends Phaser.Scene {
                 break;
               }
             }
+          },
+          triggerGameOver: () => {
+            // Set timer to 0 to trigger game over for testing
+            this.gameState.time_remaining = 0;
+            this.updateTimer();
           }
         }
       };
