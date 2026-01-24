@@ -82,6 +82,9 @@ export default class GameScene extends Phaser.Scene {
           time_remaining: this.gameState.time_remaining,
           timer_display_format: this.formatTime(this.gameState.time_remaining),
           timer_color: this.timerText.style.color,
+          coin_counter_text: this.scoreText.text,
+          coin_counter_color: this.scoreText.style.color,
+          coin_counter_position: { x: this.scoreText.x, y: this.scoreText.y },
           player_position: this.gameState.player_position,
           player_pixel_position: { x: this.playerSprite.x, y: this.playerSprite.y },
           coins_collected: this.gameState.coins_collected,
@@ -117,10 +120,10 @@ export default class GameScene extends Phaser.Scene {
     const centerY = height / 2;
 
     // Add game UI elements
-    this.scoreText = this.add.text(10, 10, `Score: ${this.gameState.score}`, {
+    this.scoreText = this.add.text(width - 150, 10, `Coins: ${this.gameState.score}`, {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '16px',
-      color: '#ffffff'
+      color: '#FBBF24'
     });
 
     this.timerText = this.add.text(width - 10, 10, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
@@ -425,8 +428,8 @@ export default class GameScene extends Phaser.Scene {
         this.gameState.score += 1;
         this.gameState.coins_collected.push(coinData.id);
 
-        // Update score display
-        this.scoreText.setText(`Score: ${this.gameState.score}`);
+        // Update coin counter display
+        this.scoreText.setText(`Coins: ${this.gameState.score}`);
 
         console.log(`Coin ${coinData.id} collected! Score: ${this.gameState.score}`);
       }
