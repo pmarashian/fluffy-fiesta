@@ -1,8 +1,18 @@
 import Phaser from 'phaser';
+import { GameState } from '../types/GameState';
+import { MazeData } from '../types/MazeData';
 
 export class GameScene extends Phaser.Scene {
+  private gameState!: GameState;
+  private mazeData!: MazeData;
+
   constructor() {
     super('GameScene');
+  }
+
+  init(data: { gameState: GameState; mazeData: MazeData }) {
+    this.gameState = data.gameState;
+    this.mazeData = data.mazeData;
   }
 
   preload() {
@@ -14,13 +24,38 @@ export class GameScene extends Phaser.Scene {
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
 
-    const text = this.add.text(centerX, centerY, 'Pixel Game', {
+    // Display game state information
+    const title = this.add.text(centerX, centerY - 80, 'Game Started!', {
       fontSize: '32px',
       color: '#ffffff',
       fontFamily: 'Arial'
     }).setOrigin(0.5);
 
-    const subtitle = this.add.text(centerX, centerY + 50, 'Phaser 3 + TypeScript + Vite', {
+    const levelText = this.add.text(centerX, centerY - 20, `Level: ${this.gameState.current_level}`, {
+      fontSize: '24px',
+      color: '#ffffff',
+      fontFamily: 'Arial'
+    }).setOrigin(0.5);
+
+    const scoreText = this.add.text(centerX, centerY + 10, `Score: ${this.gameState.score}`, {
+      fontSize: '24px',
+      color: '#ffffff',
+      fontFamily: 'Arial'
+    }).setOrigin(0.5);
+
+    const timeText = this.add.text(centerX, centerY + 40, `Time: ${this.gameState.time_remaining}s`, {
+      fontSize: '24px',
+      color: '#ffffff',
+      fontFamily: 'Arial'
+    }).setOrigin(0.5);
+
+    const mazeText = this.add.text(centerX, centerY + 70, `Maze: ${this.mazeData.width}x${this.mazeData.height} (Seed: ${this.gameState.maze_seed})`, {
+      fontSize: '16px',
+      color: '#cccccc',
+      fontFamily: 'Arial'
+    }).setOrigin(0.5);
+
+    const coinsText = this.add.text(centerX, centerY + 95, `Coins: ${this.mazeData.coin_positions.length}`, {
       fontSize: '16px',
       color: '#cccccc',
       fontFamily: 'Arial'
@@ -32,8 +67,13 @@ export class GameScene extends Phaser.Scene {
       sceneKey: 'GameScene',
       state: () => ({
         scene: 'GameScene',
-        title: 'Pixel Game',
-        subtitle: 'Phaser 3 + TypeScript + Vite'
+        gameState: this.gameState,
+        mazeData: {
+          width: this.mazeData.width,
+          height: this.mazeData.height,
+          coinCount: this.mazeData.coin_positions.length,
+          mazeSeed: this.gameState.maze_seed
+        }
       })
     };
   }

@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { GameState } from '../types/GameState';
+import { MazeData } from '../types/MazeData';
+import { generateMaze } from '../utils/mazeGenerator';
 
 export class MainMenu extends Phaser.Scene {
   constructor() {
@@ -73,7 +76,27 @@ export class MainMenu extends Phaser.Scene {
   handleButtonClick(buttonText: string) {
     switch (buttonText) {
       case 'Start Game':
-        this.scene.start('GameScene');
+        // Initialize new GameState with defaults
+        const gameState: GameState = {
+          current_level: 1,
+          score: 0,
+          time_remaining: 60,
+          player_position: { x: 1, y: 1 }, // Start position from maze
+          coins_collected: [],
+          maze_seed: Math.floor(Math.random() * 1000000) // Random seed for maze generation
+        };
+
+        // Generate maze with random seed
+        const mazeData: MazeData = generateMaze(gameState.maze_seed);
+
+        // Set timer to 60 seconds (will be managed in GameScene)
+        // Note: The timer will be started in GameScene
+
+        // Transition to GameScene with game state and maze data
+        this.scene.start('GameScene', {
+          gameState,
+          mazeData
+        });
         break;
       case 'High Scores':
         // TODO: Implement high scores scene
