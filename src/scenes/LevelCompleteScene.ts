@@ -1,5 +1,8 @@
 import Phaser from 'phaser';
 import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
+import { audioManager } from '../utils/audioManager';
+import { loadSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
 
 // Extend window interface for test seam
 declare global {
@@ -10,6 +13,7 @@ declare global {
 
 export default class LevelCompleteScene extends Phaser.Scene {
   private gameState!: any;
+  private settings!: Settings;
   private titleText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private playAgainButton!: Phaser.GameObjects.Text;
@@ -29,10 +33,19 @@ export default class LevelCompleteScene extends Phaser.Scene {
 
   preload() {
     console.log('LevelCompleteScene: Preload phase');
+    // Load win sound effect
+    this.load.audio('level-win', 'assets/audio/level-win.mp3');
   }
 
   create() {
     console.log('LevelCompleteScene: Create phase');
+
+    // Load settings
+    this.settings = loadSettings();
+
+    // Initialize audio manager
+    audioManager.initialize(this);
+    audioManager.updateVolumes(this.settings);
 
     const { width, height } = this.cameras.main;
     const centerX = width / 2;
@@ -111,6 +124,9 @@ export default class LevelCompleteScene extends Phaser.Scene {
       this.handleMainMenu();
     });
 
+    // Play win sound effect (respects sfx_volume setting)
+    audioManager.playSFX('level-win');
+
     // Check and save high score
     this.checkAndSaveHighScore();
 
@@ -137,7 +153,9 @@ export default class LevelCompleteScene extends Phaser.Scene {
           main_menu_button_color: this.mainMenuButton.style.color,
           main_menu_button_position: { x: this.mainMenuButton.x, y: this.mainMenuButton.y },
           background_overlay_exists: true,
-          high_scores_enabled: true
+          high_scores_enabled: true,
+          win_sfx_enabled: true,
+          sfx_volume: this.settings.sfx_volume
         }),
         commands: {
           clickPlayAgain: () => this.handlePlayAgain(),

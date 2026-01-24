@@ -53,6 +53,7 @@ export default class GameScene extends Phaser.Scene {
     console.log('GameScene: Preload phase');
     // Load audio assets
     this.load.audio('coin-collect', 'assets/audio/coin-collect.mp3');
+    this.load.audio('background-music', 'assets/audio/background-music.mp3');
   }
 
   create() {
@@ -65,8 +66,21 @@ export default class GameScene extends Phaser.Scene {
     audioManager.initialize(this);
     audioManager.updateVolumes(this.settings);
 
+    // Start background music if volume > 0
+    if (this.settings.music_volume > 0) {
+      audioManager.playMusic('background-music', true);
+    }
+
     // Generate maze with random seed
-    const mazeData = generateMaze(this.gameState.maze_seed);
+    let mazeData: MazeData;
+    try {
+      mazeData = generateMaze(this.gameState.maze_seed);
+    } catch (error) {
+      console.error('Failed to generate solvable maze after 3 attempts:', error);
+      // Create a fallback maze - simple path from start to exit
+      mazeData = this.createFallbackMaze();
+    }
+
     const mazeWithCoins = placeCoins(mazeData, 8); // Place 8 coins
 
     // Store maze data for later use (we'll need to add this to GameState later)
@@ -74,6 +88,9 @@ export default class GameScene extends Phaser.Scene {
 
     // Render the maze
     this.renderMaze();
+
+    // Setup camera to show full maze without scrolling
+    this.setupCameraForFullMaze();
 
     // Render coins on floor tiles
     this.renderCoins();
@@ -125,6 +142,9 @@ export default class GameScene extends Phaser.Scene {
           control_scheme_loaded: true,
           control_scheme_setting: this.settings.control_scheme,
           hud_rendered: true,
+          music_enabled: this.settings.music_volume > 0,
+          music_volume: this.settings.music_volume,
+          background_music_loaded: true,
           hud_background_color: '#1E293B',
           hud_background_opacity: 0.8,
           hud_padding: 8,
@@ -136,7 +156,15 @@ export default class GameScene extends Phaser.Scene {
             height: 24 + 16 // text height + padding * 2
           },
           mazeData: this.mazeData,
-          game_over: this.gameOver
+          game_over: this.gameOver,
+          camera_zoom: this.cameras.main.zoom,
+          camera_scroll_x: this.cameras.main.scrollX,
+          camera_scroll_y: this.cameras.main.scrollY,
+          camera_center_x: this.cameras.main.centerX,
+          camera_center_y: this.cameras.main.centerY,
+          viewport_width: this.cameras.main.width,
+          viewport_height: this.cameras.main.height,
+          maze_pixel_dimensions: `${this.mazeData.width * this.TILE_SIZE}x${this.mazeData.height * this.TILE_SIZE}`
         }),
         commands: {
           // Add commands as needed for testing
@@ -195,6 +223,11 @@ export default class GameScene extends Phaser.Scene {
                 break;
               }
             }
+          },
+          triggerGameOver: () => {
+            // Set timer to 0 to trigger game over for testing
+            this.gameState.time_remaining = 0;
+            this.updateTimer();
           }
         }
       };
@@ -274,6 +307,37 @@ export default class GameScene extends Phaser.Scene {
       callbackScope: this,
       loop: true
     });
+  }
+
+  /**
+   * Sets up camera to show the full 21x21 maze (336x336 pixels) without scrolling
+   * If viewport is too small, scales down to fit while maintaining aspect ratio
+   */
+  private setupCameraForFullMaze(): void {
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE; // 336 pixels
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE; // 336 pixels
+
+    const viewportWidth = this.cameras.main.width;
+    const viewportHeight = this.cameras.main.height;
+
+    // Calculate scale factor to fit the entire maze within viewport
+    const scaleX = viewportWidth / mazePixelWidth;
+    const scaleY = viewportHeight / mazePixelHeight;
+    const scaleFactor = Math.min(scaleX, scaleY);
+
+    // Apply scaling if viewport is too small (scaleFactor < 1)
+    if (scaleFactor < 1) {
+      this.cameras.main.setZoom(scaleFactor);
+      console.warn('Viewport too small; scaling maze to fit.');
+    }
+
+    // Center camera on maze center (accounting for scaling)
+    const mazeCenterX = mazePixelWidth / 2;
+    const mazeCenterY = mazePixelHeight / 2;
+    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
+
+    // Disable camera scrolling to keep maze fixed
+    this.cameras.main.setScroll(0, 0);
   }
 
   /**
@@ -702,5 +766,61 @@ export default class GameScene extends Phaser.Scene {
     if (moved) {
       this.checkExitReached();
     }
+  }
+
+  /**
+   * Creates a simple fallback maze when maze generation fails
+   * This ensures the game remains playable even if maze generation fails
+   */
+  private createFallbackMaze(): MazeData {
+    const width = 21;
+    const height = 21;
+
+    // Initialize grid with walls
+    const grid: number[][] = [];
+    for (let y = 0; y < height; y++) {
+      grid[y] = [];
+      for (let x = 0; x < width; x++) {
+        grid[y][x] = 1; // WALL
+      }
+    }
+
+    // Create a simple straight path from start (1,1) to exit (19,19)
+    const startX = 1;
+    const startY = 1;
+    const exitX = 19;
+    const exitY = 19;
+
+    // Clear a straight horizontal path
+    for (let x = startX; x <= exitX; x++) {
+      grid[startY][x] = 0; // FLOOR
+    }
+
+    // Clear a straight vertical path from the end of horizontal to exit
+    for (let y = startY; y <= exitY; y++) {
+      grid[y][exitX] = 0; // FLOOR
+    }
+
+    // Add some variation to make it more interesting but still guaranteed solvable
+    // Add a small detour around the middle
+    const midX = Math.floor(width / 2);
+    const midY = Math.floor(height / 2);
+
+    // Create a small loop in the middle for visual interest
+    if (midX > 2 && midY > 2) {
+      grid[midY - 1][midX] = 0; // FLOOR
+      grid[midY][midX - 1] = 0; // FLOOR
+      grid[midY + 1][midX] = 0; // FLOOR
+      grid[midY][midX + 1] = 0; // FLOOR
+    }
+
+    return {
+      grid,
+      width,
+      height,
+      coin_positions: [],
+      exit_position: { x: exitX, y: exitY },
+      start_position: { x: startX, y: startY }
+    };
   }
 }

@@ -20,90 +20,115 @@ const DIRECTIONS = [
  * Generates a solvable maze using recursive backtracking algorithm
  * @param seed Optional seed for reproducible mazes
  * @returns MazeData object with 21x21 grid
+ * @throws Error if maze generation fails after 3 attempts
  */
 export function generateMaze(seed?: number): MazeData {
   const width = 21;
   const height = 21;
+  const maxAttempts = 3;
 
-  // Initialize grid with walls
-  const grid: number[][] = [];
-  for (let y = 0; y < height; y++) {
-    grid[y] = [];
-    for (let x = 0; x < width; x++) {
-      grid[y][x] = WALL;
-    }
-  }
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      // Use provided seed or generate new one for retries
+      const currentSeed = seed !== undefined ? seed : Math.floor(Math.random() * 1000000);
 
-  // Set up seeded random if provided
-  let randomGenerator: () => number;
-  if (seed !== undefined) {
-    // Simple seeded random implementation
-    let seedValue = seed;
-    randomGenerator = () => {
-      seedValue = (seedValue * 9301 + 49297) % 233280;
-      return seedValue / 233280;
-    };
-  } else {
-    randomGenerator = Math.random;
-  }
-
-  // Start position
-  const startX = 1;
-  const startY = 1;
-
-  // Recursive backtracking function
-  function carveMaze(x: number, y: number): void {
-    // Mark current cell as floor
-    grid[y][x] = FLOOR;
-
-    // Shuffle directions for randomness
-    const shuffledDirections = [...DIRECTIONS].sort(() => randomGenerator() - 0.5);
-
-    // Try each direction
-    for (const dir of shuffledDirections) {
-      const newX = x + dir.x;
-      const newY = y + dir.y;
-
-      // Check if new position is valid and is a wall
-      if (newX >= 1 && newX < width - 1 && newY >= 1 && newY < height - 1 && grid[newY][newX] === WALL) {
-        // Check if there's a wall between current and new position
-        const wallX = x + dir.x / 2;
-        const wallY = y + dir.y / 2;
-
-        if (grid[wallY][wallX] === WALL) {
-          // Remove wall and continue carving
-          grid[wallY][wallX] = FLOOR;
-          carveMaze(newX, newY);
+      // Initialize grid with walls
+      const grid: number[][] = [];
+      for (let y = 0; y < height; y++) {
+        grid[y] = [];
+        for (let x = 0; x < width; x++) {
+          grid[y][x] = WALL;
         }
       }
+
+      // Set up seeded random
+      let seedValue = currentSeed;
+      const randomGenerator = () => {
+        seedValue = (seedValue * 9301 + 49297) % 233280;
+        return seedValue / 233280;
+      };
+
+      // Start position
+      const startX = 1;
+      const startY = 1;
+
+      // Recursive backtracking function
+      function carveMaze(x: number, y: number): void {
+        // Mark current cell as floor
+        grid[y][x] = FLOOR;
+
+        // Shuffle directions for randomness
+        const shuffledDirections = [...DIRECTIONS].sort(() => randomGenerator() - 0.5);
+
+        // Try each direction
+        for (const dir of shuffledDirections) {
+          const newX = x + dir.x;
+          const newY = y + dir.y;
+
+          // Check if new position is valid and is a wall
+          if (newX >= 1 && newX < width - 1 && newY >= 1 && newY < height - 1 && grid[newY][newX] === WALL) {
+            // Check if there's a wall between current and new position
+            const wallX = x + dir.x / 2;
+            const wallY = y + dir.y / 2;
+
+            if (grid[wallY][wallX] === WALL) {
+              // Remove wall and continue carving
+              grid[wallY][wallX] = FLOOR;
+              carveMaze(newX, newY);
+            }
+          }
+        }
+      }
+
+      // Start carving from start position
+      carveMaze(startX, startY);
+
+      // Ensure exit is accessible (carve path if needed)
+      const exitX = 19;
+      const exitY = 19;
+      grid[exitY][exitX] = FLOOR;
+
+      // Validate maze is solvable using flood fill
+      if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
+        // If not solvable, try to connect exit to a nearby floor tile
+        connectExitToMaze(grid, exitX, exitY);
+
+        // Check again if solvable after connection attempt
+        if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
+          // Maze is still not solvable, try again with new seed if not the last attempt
+          if (attempt < maxAttempts) {
+            console.warn('Maze generation retry with new seed.');
+            continue; // Try again with new seed
+          } else {
+            throw new Error('Maze generation failed: Unable to create solvable maze after 3 attempts');
+          }
+        }
+      }
+
+      // Maze is solvable, return it
+      const coinPositions: { x: number; y: number; id: string }[] = [];
+
+      return {
+        grid,
+        width,
+        height,
+        coin_positions: coinPositions,
+        exit_position: { x: exitX, y: exitY },
+        start_position: { x: startX, y: startY }
+      };
+
+    } catch (error) {
+      // If this is the last attempt and we still failed, re-throw the error
+      if (attempt === maxAttempts) {
+        throw error;
+      }
+      // Otherwise, continue to next attempt
+      console.warn('Maze generation retry with new seed.');
     }
   }
 
-  // Start carving from start position
-  carveMaze(startX, startY);
-
-  // Ensure exit is accessible (carve path if needed)
-  const exitX = 19;
-  const exitY = 19;
-  grid[exitY][exitX] = FLOOR;
-
-  // Validate maze is solvable using flood fill
-  if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
-    // If not solvable, try to connect exit to a nearby floor tile
-    connectExitToMaze(grid, exitX, exitY);
-  }
-
-  // Create coin positions (empty for now, can be added later)
-  const coinPositions: { x: number; y: number; id: string }[] = [];
-
-  return {
-    grid,
-    width,
-    height,
-    coin_positions: coinPositions,
-    exit_position: { x: exitX, y: exitY },
-    start_position: { x: startX, y: startY }
-  };
+  // This should never be reached, but TypeScript requires it
+  throw new Error('Maze generation failed: Unexpected error in generation loop');
 }
 
 /**
