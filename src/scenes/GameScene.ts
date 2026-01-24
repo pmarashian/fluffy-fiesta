@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GameState } from '../types/GameState';
 import { MazeData } from '../types/MazeData';
+import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
 
 export class GameScene extends Phaser.Scene {
   private player?: Phaser.Physics.Arcade.Sprite;
@@ -347,6 +348,16 @@ export class GameScene extends Phaser.Scene {
     if (!this.gameState) return;
 
     console.log('Level completed! Final score:', this.gameState.score);
+
+    // Check if score is a new high score
+    const currentHighScores = getHighScores();
+    const isNewHighScore = currentHighScores.length < 10 ||
+                           this.gameState.score > (currentHighScores[currentHighScores.length - 1]?.score || 0);
+
+    if (isNewHighScore) {
+      console.log('New high score achieved! Saving to localStorage.');
+      saveHighScore(this.gameState.score, this.gameState.current_level);
+    }
 
     // Transition to LevelCompleteScene with final score
     this.scene.start('LevelCompleteScene', {
