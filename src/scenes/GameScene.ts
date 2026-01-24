@@ -1,0 +1,463 @@
+import Phaser from 'phaser';
+import { GameState } from '../types/GameState';
+import { MazeData } from '../types/MazeData';
+import { generateMaze, placeCoins } from '../utils/mazeGenerator';
+
+// Extend window interface for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
+
+export default class GameScene extends Phaser.Scene {
+  private gameState!: GameState;
+  private mazeData!: MazeData;
+  private timerText!: Phaser.GameObjects.Text;
+  private scoreText!: Phaser.GameObjects.Text;
+  private playerSprite!: Phaser.GameObjects.Rectangle;
+  private coinSprites!: Phaser.GameObjects.Rectangle[];
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasdKeys!: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
+  private readonly TILE_SIZE = 16;
+  private readonly PLAYER_SPEED = 100; // pixels per second
+
+  constructor() {
+    super('GameScene');
+  }
+
+  init(data: any) {
+    // Initialize game state with defaults
+    this.gameState = {
+      current_level: data.current_level || 1,
+      score: data.score || 0,
+      time_remaining: data.time_remaining || 60,
+      player_position: data.player_position || { x: 1, y: 1 }, // Grid coordinates
+      coins_collected: data.coins_collected || [],
+      maze_seed: data.maze_seed || Math.floor(Math.random() * 1000000)
+    };
+  }
+
+  preload() {
+    console.log('GameScene: Preload phase');
+    // Load assets here in the future
+  }
+
+  create() {
+    console.log('GameScene: Create phase');
+
+    // Generate maze with random seed
+    const mazeData = generateMaze(this.gameState.maze_seed);
+    const mazeWithCoins = placeCoins(mazeData, 8); // Place 8 coins
+
+    // Store maze data for later use (we'll need to add this to GameState later)
+    this.mazeData = mazeWithCoins;
+
+    // Render the maze
+    this.renderMaze();
+
+    // Render coins on floor tiles
+    this.renderCoins();
+
+    // Create player sprite at start position
+    this.createPlayerSprite();
+
+    // Setup input handling
+    this.setupInput();
+
+    // Setup test seam for verification
+    if (typeof window !== 'undefined') {
+      window.__TEST__ = {
+        ready: true,
+        sceneKey: 'GameScene',
+        gameState: () => ({
+          scene: 'GameScene',
+          current_level: this.gameState.current_level,
+          score: this.gameState.score,
+          time_remaining: this.gameState.time_remaining,
+          player_position: this.gameState.player_position,
+          player_pixel_position: { x: this.playerSprite.x, y: this.playerSprite.y },
+          coins_collected: this.gameState.coins_collected,
+          maze_seed: this.gameState.maze_seed,
+          maze_rendered: true,
+          maze_dimensions: `${this.mazeData.width}x${this.mazeData.height}`,
+          player_sprite_created: true,
+          collision_detection_enabled: true,
+          coins_rendered: true,
+          coin_count: this.coinSprites.length,
+          coin_positions: this.mazeData.coin_positions,
+          coin_sprite_info: this.coinSprites.map((sprite, index) => ({
+            id: index,
+            width: sprite.width,
+            height: sprite.height,
+            x: sprite.x,
+            y: sprite.y
+          })),
+          coin_collection_enabled: true,
+          coins_remaining: this.coinSprites.length,
+          total_coins: this.mazeData.coin_positions.length,
+          mazeData: this.mazeData
+        }),
+        commands: {
+          // Add commands as needed for testing
+        }
+      };
+    }
+
+    const { width, height } = this.cameras.main;
+    const centerX = width / 2;
+    const centerY = height / 2;
+
+    // Add game UI elements
+    this.scoreText = this.add.text(10, 10, `Score: ${this.gameState.score}`, {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '16px',
+      color: '#ffffff'
+    });
+
+    this.timerText = this.add.text(width - 10, 10, `Time: ${this.gameState.time_remaining}`, {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '16px',
+      color: '#ffffff'
+    });
+    this.timerText.setOrigin(1, 0);
+
+    // Add basic visual feedback to show the game is working
+    const statusText = this.add.text(centerX, centerY - 50, 'Game Initialized!', {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '24px',
+      color: '#00ff00',
+      align: 'center'
+    });
+    statusText.setOrigin(0.5, 0.5);
+
+    // Show maze seed for debugging
+    const seedText = this.add.text(centerX, centerY, `Maze Seed: ${this.gameState.maze_seed}`, {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '12px',
+      color: '#ffffff',
+      align: 'center'
+    });
+    seedText.setOrigin(0.5, 0.5);
+
+    // Add a simple rectangle to show Phaser is rendering
+    const graphics = this.add.graphics();
+    graphics.fillStyle(0x00ff00, 1);
+    graphics.fillRect(centerX - 50, centerY + 50, 100, 20);
+
+    // Set up 60-second timer
+    this.time.addEvent({
+      delay: 1000, // 1 second
+      callback: this.updateTimer,
+      callbackScope: this,
+      loop: true
+    });
+  }
+
+  /**
+   * Renders the 21x21 maze grid with 16x16 pixel tiles
+   * Walls are rendered as solid black blocks, floors as gray areas
+   * Start position gets a special marker
+   */
+  private renderMaze(): void {
+    const graphics = this.add.graphics();
+
+    // Calculate maze offset to center it on screen
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Render each tile in the maze
+    for (let y = 0; y < this.mazeData.height; y++) {
+      for (let x = 0; x < this.mazeData.width; x++) {
+        const tileValue = this.mazeData.grid[y][x];
+        const pixelX = offsetX + x * this.TILE_SIZE;
+        const pixelY = offsetY + y * this.TILE_SIZE;
+
+        if (tileValue === 1) {
+          // Wall tile - solid black block
+          graphics.fillStyle(0x000000, 1);
+          graphics.fillRect(pixelX, pixelY, this.TILE_SIZE, this.TILE_SIZE);
+        } else {
+          // Floor tile - light gray area
+          graphics.fillStyle(0xcccccc, 1);
+          graphics.fillRect(pixelX, pixelY, this.TILE_SIZE, this.TILE_SIZE);
+        }
+      }
+    }
+
+    // Add special marker for start position
+    const startPixelX = offsetX + this.mazeData.start_position.x * this.TILE_SIZE;
+    const startPixelY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE;
+
+    // Draw a green border around the start tile
+    graphics.lineStyle(2, 0x00ff00, 1);
+    graphics.strokeRect(startPixelX, startPixelY, this.TILE_SIZE, this.TILE_SIZE);
+
+    // Add a small green square in the center of the start tile
+    graphics.fillStyle(0x00ff00, 1);
+    graphics.fillRect(startPixelX + 4, startPixelY + 4, this.TILE_SIZE - 8, this.TILE_SIZE - 8);
+  }
+
+  /**
+   * Renders coins as 16x16 pixel yellow sprites on floor tiles
+   * Only renders coins from MazeData.coin_positions on floor tiles (not walls, start, or exit)
+   */
+  private renderCoins(): void {
+    this.coinSprites = [];
+
+    // Calculate maze offset (same as renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Render each coin
+    for (const coin of this.mazeData.coin_positions) {
+      // Verify this coin is on a floor tile (not wall, start, or exit)
+      const tileValue = this.mazeData.grid[coin.y][coin.x];
+
+      // Skip if not on floor tile, or if it's the start or exit position
+      if (tileValue !== 0 ||
+          (coin.x === this.mazeData.start_position.x && coin.y === this.mazeData.start_position.y) ||
+          (coin.x === this.mazeData.exit_position.x && coin.y === this.mazeData.exit_position.y)) {
+        console.warn(`Coin at (${coin.x}, ${coin.y}) is not on a valid floor tile - skipping`);
+        continue;
+      }
+
+      // Convert grid coordinates to pixel coordinates (center of tile)
+      const pixelX = offsetX + coin.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+      const pixelY = offsetY + coin.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+      // Create coin sprite as a yellow rectangle
+      const coinSprite = this.add.rectangle(pixelX, pixelY, this.TILE_SIZE, this.TILE_SIZE, 0xffff00);
+      coinSprite.setOrigin(0.5, 0.5);
+
+      // Store reference for potential future use (like removal when collected)
+      this.coinSprites.push(coinSprite);
+    }
+  }
+
+  /**
+   * Creates the player sprite at the start position
+   */
+  private createPlayerSprite(): void {
+    // Calculate maze offset (same as renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Convert grid coordinates to pixel coordinates
+    const playerPixelX = offsetX + this.mazeData.start_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const playerPixelY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+    // Create player sprite as a blue rectangle
+    this.playerSprite = this.add.rectangle(playerPixelX, playerPixelY, this.TILE_SIZE - 4, this.TILE_SIZE - 4, 0x0088ff);
+    this.playerSprite.setOrigin(0.5, 0.5);
+
+    // Update game state with current player position
+    this.gameState.player_position.x = this.mazeData.start_position.x;
+    this.gameState.player_position.y = this.mazeData.start_position.y;
+  }
+
+  /**
+   * Sets up keyboard input handling for WASD and arrow keys
+   */
+  private setupInput(): void {
+    // Create cursor keys (arrow keys)
+    this.cursors = this.input.keyboard!.createCursorKeys();
+
+    // Create WASD keys
+    this.wasdKeys = {
+      W: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+      A: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+      S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+      D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
+    };
+
+    // Add global keydown listener for unknown key warnings
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+
+      // Define valid movement keys
+      const validKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+
+      // Check if this is an unknown key (not a movement key)
+      if (!validKeys.includes(key)) {
+        console.warn(`Unknown input key: ${event.key}`);
+      }
+    });
+  }
+
+  updateTimer() {
+    this.gameState.time_remaining--;
+
+    // Update timer display
+    this.timerText.setText(`Time: ${this.gameState.time_remaining}`);
+
+    // Check for game over condition
+    if (this.gameState.time_remaining <= 0) {
+      console.log('Time up! Game over.');
+      // TODO: Handle game over
+    }
+  }
+
+  update(time: number, delta: number) {
+    // Handle player movement
+    this.handlePlayerMovement(delta);
+
+    // Check for coin collection
+    this.checkCoinCollection();
+  }
+
+  /**
+   * Converts pixel coordinates to grid coordinates
+   */
+  private pixelToGrid(pixelX: number, pixelY: number): { x: number, y: number } {
+    // Calculate maze offset (same as renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Convert pixel coordinates to grid coordinates
+    const gridX = Math.floor((pixelX - offsetX) / this.TILE_SIZE);
+    const gridY = Math.floor((pixelY - offsetY) / this.TILE_SIZE);
+
+    return { x: gridX, y: gridY };
+  }
+
+  /**
+   * Checks if the player at the given pixel position would collide with walls
+   * The player has a bounding box that's TILE_SIZE - 4 pixels wide/tall
+   */
+  private checkCollision(pixelX: number, pixelY: number): boolean {
+    const halfWidth = (this.TILE_SIZE - 4) / 2;
+    const halfHeight = (this.TILE_SIZE - 4) / 2;
+
+    // Check the four corners of the player's bounding box
+    const corners = [
+      { x: pixelX - halfWidth, y: pixelY - halfHeight }, // top-left
+      { x: pixelX + halfWidth, y: pixelY - halfHeight }, // top-right
+      { x: pixelX - halfWidth, y: pixelY + halfHeight }, // bottom-left
+      { x: pixelX + halfWidth, y: pixelY + halfHeight }  // bottom-right
+    ];
+
+    for (const corner of corners) {
+      const gridPos = this.pixelToGrid(corner.x, corner.y);
+
+      // Check bounds
+      if (gridPos.x < 0 || gridPos.x >= this.mazeData.width ||
+          gridPos.y < 0 || gridPos.y >= this.mazeData.height) {
+        return true; // Out of bounds = collision
+      }
+
+      // Check if this grid cell is a wall (1 = wall)
+      if (this.mazeData.grid[gridPos.y][gridPos.x] === 1) {
+        return true; // Wall collision
+      }
+    }
+
+    return false; // No collision
+  }
+
+  /**
+   * Checks for overlap between player and coins, triggering collection
+   */
+  private checkCoinCollection(): void {
+    // Get player bounds for overlap detection
+    const playerBounds = this.playerSprite.getBounds();
+
+    // Check each coin sprite for overlap
+    for (let i = this.coinSprites.length - 1; i >= 0; i--) {
+      const coinSprite = this.coinSprites[i];
+      const coinBounds = coinSprite.getBounds();
+
+      // Check if player bounds overlap with coin bounds
+      if (Phaser.Geom.Intersects.RectangleToRectangle(playerBounds, coinBounds)) {
+        // Get the corresponding coin data
+        const coinData = this.mazeData.coin_positions[i];
+
+        // Check if this coin was already collected
+        if (this.gameState.coins_collected.includes(coinData.id)) {
+          console.warn(`Coin ${coinData.id} already collected.`);
+          continue;
+        }
+
+        // Remove coin from display
+        coinSprite.destroy();
+
+        // Remove coin from sprites array
+        this.coinSprites.splice(i, 1);
+
+        // Update game state
+        this.gameState.score += 1;
+        this.gameState.coins_collected.push(coinData.id);
+
+        // Update score display
+        this.scoreText.setText(`Score: ${this.gameState.score}`);
+
+        console.log(`Coin ${coinData.id} collected! Score: ${this.gameState.score}`);
+      }
+    }
+  }
+
+  /**
+   * Handles player movement based on WASD/arrow key input
+   * Moves at 100 pixels per second with smooth continuous movement
+   * Prevents movement through walls
+   */
+  private handlePlayerMovement(delta: number): void {
+    const speed = this.PLAYER_SPEED; // pixels per second
+    const moveDistance = (speed * delta) / 1000; // convert to pixels per frame
+
+    let moved = false;
+    let direction = '';
+
+    // Handle horizontal movement (A/D keys or Left/Right arrows)
+    if (this.wasdKeys.A.isDown || this.cursors.left.isDown) {
+      const newX = this.playerSprite.x - moveDistance;
+      if (!this.checkCollision(newX, this.playerSprite.y)) {
+        this.playerSprite.x = newX;
+        moved = true;
+        direction = 'left';
+      }
+    } else if (this.wasdKeys.D.isDown || this.cursors.right.isDown) {
+      const newX = this.playerSprite.x + moveDistance;
+      if (!this.checkCollision(newX, this.playerSprite.y)) {
+        this.playerSprite.x = newX;
+        moved = true;
+        direction = 'right';
+      }
+    }
+
+    // Handle vertical movement (W/S keys or Up/Down arrows)
+    if (this.wasdKeys.W.isDown || this.cursors.up.isDown) {
+      const newY = this.playerSprite.y - moveDistance;
+      if (!this.checkCollision(this.playerSprite.x, newY)) {
+        this.playerSprite.y = newY;
+        moved = true;
+        direction = 'up';
+      }
+    } else if (this.wasdKeys.S.isDown || this.cursors.down.isDown) {
+      const newY = this.playerSprite.y + moveDistance;
+      if (!this.checkCollision(this.playerSprite.x, newY)) {
+        this.playerSprite.y = newY;
+        moved = true;
+        direction = 'down';
+      }
+    }
+
+    // Update player direction in game state for testing
+    if (moved && direction) {
+      this.gameState.player_position.direction = direction;
+    }
+  }
+}
