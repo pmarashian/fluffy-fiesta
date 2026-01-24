@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import MainMenu from './scenes/MainMenu';
 
 // Basic Game Scene
 class GameScene extends Phaser.Scene {
@@ -39,7 +40,7 @@ const config: Phaser.Types.Core.GameConfig = {
   width: 800,
   height: 600,
   backgroundColor: '#2c3e50',
-  scene: [GameScene],
+  scene: [MainMenu, GameScene],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH
