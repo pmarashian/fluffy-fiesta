@@ -4,74 +4,93 @@ import { MazeData } from '../types/MazeData';
  * Generates a solvable maze using recursive backtracking algorithm
  * @param seed Optional seed for reproducible mazes
  * @returns MazeData with 21x21 grid, guaranteed solvable path from start to exit
+ * @throws Error if maze generation fails after 3 attempts
  */
 export function generateMaze(seed?: number): MazeData {
-  const width = 21;
-  const height = 21;
+  const maxAttempts = 3;
 
-  // Initialize grid with all walls (0 = wall, 1 = floor)
-  const grid: number[][] = [];
-  for (let y = 0; y < height; y++) {
-    grid[y] = [];
-    for (let x = 0; x < width; x++) {
-      grid[y][x] = 0; // All walls initially
-    }
-  }
-
-  // Set up random number generator for reproducible results
-  let random: Phaser.Math.RandomDataGenerator;
-  if (seed !== undefined) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      random = new Phaser.Math.RandomDataGenerator([seed.toString()]);
-    } catch (e) {
-      // Fallback to Math.random for browser compatibility
-      random = {
-        between: (min: number, max: number) => Math.floor(Math.random() * (max - min)) + min
-      } as any;
-    }
-  } else {
-    try {
-      random = Phaser.Math.RND;
-    } catch (e) {
-      // Fallback to Math.random
-      random = {
-        between: (min: number, max: number) => Math.floor(Math.random() * (max - min)) + min
-      } as any;
+      // Use different seed for each attempt to avoid repeating the same failure
+      const attemptSeed = seed !== undefined ? seed + attempt : undefined;
+
+      const width = 21;
+      const height = 21;
+
+      // Initialize grid with all walls (0 = wall, 1 = floor)
+      const grid: number[][] = [];
+      for (let y = 0; y < height; y++) {
+        grid[y] = [];
+        for (let x = 0; x < width; x++) {
+          grid[y][x] = 0; // All walls initially
+        }
+      }
+
+      // Set up random number generator for reproducible results
+      let random: Phaser.Math.RandomDataGenerator;
+      if (attemptSeed !== undefined) {
+        try {
+          random = new Phaser.Math.RandomDataGenerator([attemptSeed.toString()]);
+        } catch (e) {
+          // Fallback to Math.random for browser compatibility
+          random = {
+            between: (min: number, max: number) => Math.floor(Math.random() * (max - min)) + min
+          } as any;
+        }
+      } else {
+        try {
+          random = Phaser.Math.RND;
+        } catch (e) {
+          // Fallback to Math.random
+          random = {
+            between: (min: number, max: number) => Math.floor(Math.random() * (max - min)) + min
+          } as any;
+        }
+      }
+
+      // Start position (top-left area)
+      const startX = 1;
+      const startY = 1;
+
+      // Exit position (bottom-right area)
+      const exitX = 19;
+      const exitY = 19;
+
+      // Generate maze using recursive backtracking
+      carveMaze(grid, startX, startY, random);
+
+      // Ensure start and exit positions are on floor tiles
+      grid[startY][startX] = 1;
+      grid[exitY][exitX] = 1;
+
+      // Validate that the maze is solvable
+      if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
+        throw new Error('Generated maze is not solvable');
+      }
+
+      // Generate coin positions (for now, just a few random valid positions)
+      const coinPositions = generateCoinPositions(grid, 5, random);
+
+      return {
+        grid,
+        width,
+        height,
+        coin_positions: coinPositions,
+        exit_position: { x: exitX, y: exitY },
+        start_position: { x: startX, y: startY }
+      };
+    } catch (error) {
+      if (attempt < maxAttempts - 1) {
+        console.warn('Maze generation retry with new seed.');
+      } else {
+        // Final attempt failed
+        throw new Error(`Maze generation failed after ${maxAttempts} attempts: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
     }
   }
 
-  // Start position (top-left area)
-  const startX = 1;
-  const startY = 1;
-
-  // Exit position (bottom-right area)
-  const exitX = 19;
-  const exitY = 19;
-
-  // Generate maze using recursive backtracking
-  carveMaze(grid, startX, startY, random);
-
-  // Ensure start and exit positions are on floor tiles
-  grid[startY][startX] = 1;
-  grid[exitY][exitX] = 1;
-
-  // Validate that the maze is solvable
-  if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
-    // If not solvable, regenerate (shouldn't happen with recursive backtracking, but safety check)
-    return generateMaze(seed);
-  }
-
-  // Generate coin positions (for now, just a few random valid positions)
-  const coinPositions = generateCoinPositions(grid, 5, random);
-
-  return {
-    grid,
-    width,
-    height,
-    coin_positions: coinPositions,
-    exit_position: { x: exitX, y: exitY },
-    start_position: { x: startX, y: startY }
-  };
+  // This should never be reached, but TypeScript needs it
+  throw new Error('Maze generation failed: unexpected error');
 }
 
 /**

@@ -103,18 +103,97 @@ export class GameOver extends Phaser.Scene {
         };
 
         // Generate new maze with random seed
-        const mazeData: MazeData = generateMaze(gameState.maze_seed);
+        try {
+          const mazeData: MazeData = generateMaze(gameState.maze_seed);
 
-        // Transition directly to GameScene with fresh game state and maze data
-        this.scene.start('GameScene', {
-          gameState,
-          mazeData
-        });
+          // Transition directly to GameScene with fresh game state and maze data
+          this.scene.start('GameScene', {
+            gameState,
+            mazeData
+          });
+        } catch (error) {
+          console.error('Failed to generate maze for game retry:', error);
+          this.showMazeGenerationError();
+        }
         break;
       case 'Main Menu':
         // Return to main menu
         this.scene.start('MainMenu');
         break;
     }
+  }
+
+  /**
+   * Show error message when maze generation fails
+   */
+  showMazeGenerationError() {
+    // Clear existing scene elements
+    this.children.removeAll();
+
+    // Add error title
+    const errorTitle = this.add.text(
+      this.cameras.main.centerX,
+      this.cameras.main.centerY - 80,
+      'Maze Generation Failed',
+      {
+        fontFamily: 'Courier New',
+        fontSize: '24px',
+        color: '#EF4444',
+        fontStyle: 'bold'
+      }
+    ).setOrigin(0.5);
+
+    // Add error message
+    const errorMessage = this.add.text(
+      this.cameras.main.centerX,
+      this.cameras.main.centerY - 20,
+      'Unable to generate a playable maze.\nPlease try again.',
+      {
+        fontFamily: 'Courier New',
+        fontSize: '16px',
+        color: '#E6EEF6',
+        align: 'center'
+      }
+    ).setOrigin(0.5);
+
+    // Add retry button
+    const retryButton = this.add.text(
+      this.cameras.main.centerX,
+      this.cameras.main.centerY + 60,
+      'Retry',
+      {
+        fontFamily: 'Courier New',
+        fontSize: '18px',
+        color: '#0EA5A4',
+        backgroundColor: '#1E293B',
+        padding: { x: 20, y: 10 }
+      }
+    ).setOrigin(0.5).setInteractive();
+
+    retryButton.on('pointerdown', () => {
+      // Restart the scene to try again
+      this.scene.restart();
+    });
+
+    retryButton.on('pointerover', () => {
+      retryButton.setColor('#16A34A');
+    });
+
+    retryButton.on('pointerout', () => {
+      retryButton.setColor('#0EA5A4');
+    });
+
+    // Update test seam for error state
+    (window as any).__TEST__ = {
+      ready: true,
+      sceneKey: 'GameOver',
+      state: () => ({
+        scene: 'GameOver',
+        error: true,
+        errorMessage: 'Maze Generation Failed',
+        retryButton: 'Retry'
+      }),
+      retryGame: () => this.scene.restart()
+    };
   }
 }

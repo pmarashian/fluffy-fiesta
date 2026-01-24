@@ -16,6 +16,34 @@ export class MainMenu extends Phaser.Scene {
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
 
+    // Check URL parameters for direct game access (for testing)
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('directGame') === 'true') {
+      // Create test game state and maze
+      const gameState: GameState = {
+        current_level: 1,
+        score: 0,
+        time_remaining: 60,
+        player_position: { x: 1, y: 1 },
+        coins_collected: [],
+        maze_seed: 12345 // Fixed seed for testing
+      };
+      try {
+        const mazeData: MazeData = generateMaze(gameState.maze_seed);
+
+        // Transition directly to GameScene
+        this.scene.start('GameScene', {
+          gameState,
+          mazeData
+        });
+        return;
+      } catch (error) {
+        console.error('Failed to generate maze for direct game:', error);
+        this.showMazeGenerationError();
+        return;
+      }
+    }
+
     // Add test seam for automated testing
     (window as any).__TEST__ = {
       ready: true,
@@ -89,16 +117,21 @@ export class MainMenu extends Phaser.Scene {
         };
 
         // Generate maze with random seed
-        const mazeData: MazeData = generateMaze(gameState.maze_seed);
+        try {
+          const mazeData: MazeData = generateMaze(gameState.maze_seed);
 
-        // Set timer to 60 seconds (will be managed in GameScene)
-        // Note: The timer will be started in GameScene
+          // Set timer to 60 seconds (will be managed in GameScene)
+          // Note: The timer will be started in GameScene
 
-        // Transition to GameScene with game state and maze data
-        this.scene.start('GameScene', {
-          gameState,
-          mazeData
-        });
+          // Transition to GameScene with game state and maze data
+          this.scene.start('GameScene', {
+            gameState,
+            mazeData
+          });
+        } catch (error) {
+          console.error('Failed to generate maze for new game:', error);
+          this.showMazeGenerationError();
+        }
         break;
       case 'High Scores':
         this.scene.start('HighScore');
@@ -115,5 +148,79 @@ export class MainMenu extends Phaser.Scene {
 
   update(time: number, delta: number) {
     // Menu update logic if needed
+  }
+
+  /**
+   * Show error message when maze generation fails
+   */
+  showMazeGenerationError() {
+    // Clear existing menu elements
+    this.children.removeAll();
+
+    // Add error title
+    const errorTitle = this.add.text(
+      this.cameras.main.centerX,
+      this.cameras.main.centerY - 80,
+      'Maze Generation Failed',
+      {
+        fontFamily: 'Courier New',
+        fontSize: '24px',
+        color: '#EF4444',
+        fontStyle: 'bold'
+      }
+    ).setOrigin(0.5);
+
+    // Add error message
+    const errorMessage = this.add.text(
+      this.cameras.main.centerX,
+      this.cameras.main.centerY - 20,
+      'Unable to generate a playable maze.\nPlease try again.',
+      {
+        fontFamily: 'Courier New',
+        fontSize: '16px',
+        color: '#E6EEF6',
+        align: 'center'
+      }
+    ).setOrigin(0.5);
+
+    // Add retry button
+    const retryButton = this.add.text(
+      this.cameras.main.centerX,
+      this.cameras.main.centerY + 60,
+      'Retry',
+      {
+        fontFamily: 'Courier New',
+        fontSize: '18px',
+        color: '#0EA5A4',
+        backgroundColor: '#1E293B',
+        padding: { x: 20, y: 10 }
+      }
+    ).setOrigin(0.5).setInteractive();
+
+    retryButton.on('pointerdown', () => {
+      // Restart the scene to try again
+      this.scene.restart();
+    });
+
+    retryButton.on('pointerover', () => {
+      retryButton.setColor('#16A34A');
+    });
+
+    retryButton.on('pointerout', () => {
+      retryButton.setColor('#0EA5A4');
+    });
+
+    // Update test seam for error state
+    (window as any).__TEST__ = {
+      ready: true,
+      sceneKey: 'MainMenu',
+      state: () => ({
+        scene: 'MainMenu',
+        error: true,
+        errorMessage: 'Maze Generation Failed',
+        retryButton: 'Retry'
+      }),
+      retryGame: () => this.scene.restart()
+    };
   }
 }

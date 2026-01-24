@@ -5,6 +5,8 @@ import { LevelComplete } from './scenes/LevelComplete';
 import { GameOver } from './scenes/GameOver';
 import { HighScore } from './scenes/HighScore';
 import { Settings } from './scenes/Settings';
+import { GameState } from './types/GameState';
+import { generateMaze } from './utils/mazeGenerator';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,

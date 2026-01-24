@@ -3,6 +3,7 @@ import { GameState } from '../types/GameState';
 import { MazeData } from '../types/MazeData';
 import { audioManager } from '../utils/audioManager';
 import { loadSettings } from '../utils/settingsStorage';
+import { generateMaze } from '../utils/mazeGenerator';
 
 export class GameScene extends Phaser.Scene {
   private gameState!: GameState;
@@ -31,7 +32,43 @@ export class GameScene extends Phaser.Scene {
   init(data: { gameState: GameState; mazeData: MazeData }) {
     this.gameState = data.gameState;
     this.mazeData = data.mazeData;
+  }
 
+  /**
+   * Configure camera to show the entire maze on screen
+   */
+  private configureCamera(): void {
+    console.log('configureCamera called');
+    const MAZE_SIZE = 21 * 16; // 336 pixels (21 tiles * 16px each)
+    const HUD_HEIGHT = 40; // HUD overlay height
+    const UI_HEIGHT = 30; // Additional UI space below HUD
+    const TOTAL_HEIGHT_NEEDED = MAZE_SIZE + HUD_HEIGHT + UI_HEIGHT; // ~406 pixels
+
+    // Get current viewport dimensions
+    const viewportWidth = this.cameras.main.width;
+    const viewportHeight = this.cameras.main.height;
+
+    // Calculate scale factors to fit maze in viewport
+    const scaleX = viewportWidth / MAZE_SIZE;
+    const scaleY = viewportHeight / TOTAL_HEIGHT_NEEDED;
+
+    // Use the smaller scale factor to maintain aspect ratio
+    const scale = Math.min(scaleX, scaleY, 1); // Don't scale up, only down
+
+    // Check if scaling is needed
+    if (scale < 1) {
+      console.warn('Viewport too small; scaling maze to fit.');
+      // Apply zoom to fit entire maze
+      this.cameras.main.setZoom(scale);
+    }
+
+    // Set camera bounds to maze area (0, HUD_HEIGHT, MAZE_SIZE, MAZE_SIZE)
+    this.cameras.main.setBounds(0, HUD_HEIGHT, MAZE_SIZE, MAZE_SIZE);
+
+    // Center camera on maze center
+    const mazeCenterX = MAZE_SIZE / 2;
+    const mazeCenterY = HUD_HEIGHT + MAZE_SIZE / 2;
+    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
   }
 
   /**
@@ -39,8 +76,10 @@ export class GameScene extends Phaser.Scene {
    */
   private renderMaze(): void {
     const TILE_SIZE = 16;
-    const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
-    const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40; // +40 for UI space
+    const HUD_HEIGHT = 40;
+    // Maze starts at (0, HUD_HEIGHT) in world coordinates since camera bounds start there
+    const mazeOffsetX = 0;
+    const mazeOffsetY = HUD_HEIGHT;
 
     // Render each cell in the grid
     for (let y = 0; y < this.mazeData.height; y++) {
@@ -96,8 +135,10 @@ export class GameScene extends Phaser.Scene {
    */
   private createPlayer(): void {
     const TILE_SIZE = 16;
-    const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
-    const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40; // +40 for UI space
+    const HUD_HEIGHT = 40;
+    // Same offset as maze rendering
+    const mazeOffsetX = 0;
+    const mazeOffsetY = HUD_HEIGHT;
 
     const playerX = mazeOffsetX + this.mazeData.start_position.x * TILE_SIZE + TILE_SIZE/2;
     const playerY = mazeOffsetY + this.mazeData.start_position.y * TILE_SIZE + TILE_SIZE/2;
@@ -164,8 +205,14 @@ export class GameScene extends Phaser.Scene {
     // Start background music if volume > 0
     const settings = loadSettings();
     if (settings.music_volume > 0) {
-      audioManager.playMusic('background_music');
+      try {
+        audioManager.playMusic('background_music');
+      } catch (error) {
+        console.error('Audio playback failed:', error);
+      }
     }
+    // Configure camera to show entire maze
+    this.configureCamera();
 
     // Render the maze grid
     this.renderMaze();
@@ -276,8 +323,10 @@ export class GameScene extends Phaser.Scene {
         moveToExit: () => {
           // Move player directly to exit position for testing level completion
           const TILE_SIZE = 16;
-          const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
-          const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40;
+          const HUD_HEIGHT = 40;
+          // Same offset as maze rendering
+          const mazeOffsetX = 0;
+          const mazeOffsetY = HUD_HEIGHT;
           const exitPixelX = mazeOffsetX + this.mazeData.exit_position.x * TILE_SIZE + TILE_SIZE/2;
           const exitPixelY = mazeOffsetY + this.mazeData.exit_position.y * TILE_SIZE + TILE_SIZE/2;
           this.player.x = exitPixelX;
@@ -320,8 +369,10 @@ export class GameScene extends Phaser.Scene {
           },
           pixelPosition: (() => {
             const TILE_SIZE = 16;
-            const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
-            const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40;
+            const HUD_HEIGHT = 40;
+            // Same offset as maze rendering
+            const mazeOffsetX = 0;
+            const mazeOffsetY = HUD_HEIGHT;
             return {
               x: mazeOffsetX + this.mazeData.exit_position.x * TILE_SIZE + TILE_SIZE/2,
               y: mazeOffsetY + this.mazeData.exit_position.y * TILE_SIZE + TILE_SIZE/2
@@ -438,8 +489,10 @@ export class GameScene extends Phaser.Scene {
    */
   private isPositionValid(x: number, y: number): boolean {
     const TILE_SIZE = 16;
-    const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
-    const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40; // +40 for UI space
+    const HUD_HEIGHT = 40;
+    // Same offset as maze rendering
+    const mazeOffsetX = 0;
+    const mazeOffsetY = HUD_HEIGHT;
 
     // Player size is 12x12 pixels (0.75 tiles)
     const playerHalfWidth = 6; // 12/2 pixels
@@ -539,8 +592,10 @@ export class GameScene extends Phaser.Scene {
    */
   private checkExitCompletion(playerX: number, playerY: number): void {
     const TILE_SIZE = 16;
-    const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
-    const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40; // +40 for UI space
+    const HUD_HEIGHT = 40;
+    // Same offset as maze rendering
+    const mazeOffsetX = 0;
+    const mazeOffsetY = HUD_HEIGHT;
 
     // Calculate exit position in pixels
     const exitPixelX = mazeOffsetX + this.mazeData.exit_position.x * TILE_SIZE + TILE_SIZE/2;
