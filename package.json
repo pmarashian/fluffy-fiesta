@@ -2,21 +2,8 @@
   "name": "pixel-game",
   "version": "1.0.0",
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "type-check": "tsc --noEmit"
-  },
-  "dependencies": {
-    "phaser": "^3.80.1"
-  },
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
-  "devDependencies": {
-    "typescript": "^5.9.3",
-    "vite": "^5.0.0"
-  }
+  "description": ""
 }
