@@ -4,6 +4,7 @@ import { MazeData } from '../types/MazeData';
 import { generateMaze, placeCoins } from '../utils/mazeGenerator';
 import { loadSettings } from '../utils/settingsStorage';
 import { Settings } from '../types/Settings';
+import { audioManager } from '../utils/audioManager';
 
 // Extend window interface for test seam
 declare global {
@@ -50,7 +51,8 @@ export default class GameScene extends Phaser.Scene {
 
   preload() {
     console.log('GameScene: Preload phase');
-    // Load assets here in the future
+    // Load audio assets
+    this.load.audio('coin-collect', 'assets/audio/coin-collect.mp3');
   }
 
   create() {
@@ -58,6 +60,10 @@ export default class GameScene extends Phaser.Scene {
 
     // Load settings
     this.settings = loadSettings();
+
+    // Initialize audio manager
+    audioManager.initialize(this);
+    audioManager.updateVolumes(this.settings);
 
     // Generate maze with random seed
     const mazeData = generateMaze(this.gameState.maze_seed);
@@ -149,6 +155,46 @@ export default class GameScene extends Phaser.Scene {
             this.gameState.player_position.y = this.mazeData.exit_position.y;
             // Check for exit reached after programmatic move
             this.checkExitReached();
+          },
+          collectFirstCoin: () => {
+            // Move player to the first available coin position for testing
+            if (this.coinSprites.length > 0) {
+              const firstCoinIndex = 0;
+              const coinData = this.mazeData.coin_positions[firstCoinIndex];
+              const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+              const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+              const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+              const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+              const coinPixelX = offsetX + coinData.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+              const coinPixelY = offsetY + coinData.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+              this.playerSprite.x = coinPixelX;
+              this.playerSprite.y = coinPixelY;
+              this.gameState.player_position.x = coinData.x;
+              this.gameState.player_position.y = coinData.y;
+              // Trigger coin collection check
+              this.checkCoinCollection();
+            }
+          },
+          collectAnyCoin: () => {
+            // Move player to the first uncollected coin position for testing
+            for (let i = 0; i < this.mazeData.coin_positions.length; i++) {
+              const coinData = this.mazeData.coin_positions[i];
+              if (!this.gameState.coins_collected.includes(coinData.id)) {
+                const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+                const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+                const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+                const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+                const coinPixelX = offsetX + coinData.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+                const coinPixelY = offsetY + coinData.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+                this.playerSprite.x = coinPixelX;
+                this.playerSprite.y = coinPixelY;
+                this.gameState.player_position.x = coinData.x;
+                this.gameState.player_position.y = coinData.y;
+                // Trigger coin collection check
+                this.checkCoinCollection();
+                break;
+              }
+            }
           }
         }
       };
@@ -530,6 +576,9 @@ export default class GameScene extends Phaser.Scene {
 
         // Update coin counter display
         this.scoreText.setText(`Coins: ${this.gameState.score}`);
+
+        // Play coin collection sound effect (respects sfx_volume setting)
+        audioManager.playSFX('coin-collect');
 
         console.log(`Coin ${coinData.id} collected! Score: ${this.gameState.score}`);
       }
