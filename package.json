@@ -1,7 +1,13 @@
 {
   "name": "pixel-game",
   "version": "1.0.0",
-  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "type-check": "tsc --noEmit"
+  },
   "dependencies": {
     "phaser": "^3.80.1"
   },
