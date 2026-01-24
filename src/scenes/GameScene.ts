@@ -82,7 +82,8 @@ export default class GameScene extends Phaser.Scene {
           maze_seed: this.gameState.maze_seed,
           maze_rendered: true,
           maze_dimensions: `${this.mazeData.width}x${this.mazeData.height}`,
-          player_sprite_created: true
+          player_sprite_created: true,
+          collision_detection_enabled: true
         }),
         commands: {
           // Add commands as needed for testing
@@ -223,6 +224,19 @@ export default class GameScene extends Phaser.Scene {
       S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
       D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
     };
+
+    // Add global keydown listener for unknown key warnings
+    this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+
+      // Define valid movement keys
+      const validKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+
+      // Check if this is an unknown key (not a movement key)
+      if (!validKeys.includes(key)) {
+        console.warn(`Unknown input key: ${event.key}`);
+      }
+    });
   }
 
   updateTimer() {
@@ -244,8 +258,60 @@ export default class GameScene extends Phaser.Scene {
   }
 
   /**
+   * Converts pixel coordinates to grid coordinates
+   */
+  private pixelToGrid(pixelX: number, pixelY: number): { x: number, y: number } {
+    // Calculate maze offset (same as renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Convert pixel coordinates to grid coordinates
+    const gridX = Math.floor((pixelX - offsetX) / this.TILE_SIZE);
+    const gridY = Math.floor((pixelY - offsetY) / this.TILE_SIZE);
+
+    return { x: gridX, y: gridY };
+  }
+
+  /**
+   * Checks if the player at the given pixel position would collide with walls
+   * The player has a bounding box that's TILE_SIZE - 4 pixels wide/tall
+   */
+  private checkCollision(pixelX: number, pixelY: number): boolean {
+    const halfWidth = (this.TILE_SIZE - 4) / 2;
+    const halfHeight = (this.TILE_SIZE - 4) / 2;
+
+    // Check the four corners of the player's bounding box
+    const corners = [
+      { x: pixelX - halfWidth, y: pixelY - halfHeight }, // top-left
+      { x: pixelX + halfWidth, y: pixelY - halfHeight }, // top-right
+      { x: pixelX - halfWidth, y: pixelY + halfHeight }, // bottom-left
+      { x: pixelX + halfWidth, y: pixelY + halfHeight }  // bottom-right
+    ];
+
+    for (const corner of corners) {
+      const gridPos = this.pixelToGrid(corner.x, corner.y);
+
+      // Check bounds
+      if (gridPos.x < 0 || gridPos.x >= this.mazeData.width ||
+          gridPos.y < 0 || gridPos.y >= this.mazeData.height) {
+        return true; // Out of bounds = collision
+      }
+
+      // Check if this grid cell is a wall (1 = wall)
+      if (this.mazeData.grid[gridPos.y][gridPos.x] === 1) {
+        return true; // Wall collision
+      }
+    }
+
+    return false; // No collision
+  }
+
+  /**
    * Handles player movement based on WASD/arrow key input
    * Moves at 100 pixels per second with smooth continuous movement
+   * Prevents movement through walls
    */
   private handlePlayerMovement(delta: number): void {
     const speed = this.PLAYER_SPEED; // pixels per second
@@ -256,24 +322,36 @@ export default class GameScene extends Phaser.Scene {
 
     // Handle horizontal movement (A/D keys or Left/Right arrows)
     if (this.wasdKeys.A.isDown || this.cursors.left.isDown) {
-      this.playerSprite.x -= moveDistance;
-      moved = true;
-      direction = 'left';
+      const newX = this.playerSprite.x - moveDistance;
+      if (!this.checkCollision(newX, this.playerSprite.y)) {
+        this.playerSprite.x = newX;
+        moved = true;
+        direction = 'left';
+      }
     } else if (this.wasdKeys.D.isDown || this.cursors.right.isDown) {
-      this.playerSprite.x += moveDistance;
-      moved = true;
-      direction = 'right';
+      const newX = this.playerSprite.x + moveDistance;
+      if (!this.checkCollision(newX, this.playerSprite.y)) {
+        this.playerSprite.x = newX;
+        moved = true;
+        direction = 'right';
+      }
     }
 
     // Handle vertical movement (W/S keys or Up/Down arrows)
     if (this.wasdKeys.W.isDown || this.cursors.up.isDown) {
-      this.playerSprite.y -= moveDistance;
-      moved = true;
-      direction = 'up';
+      const newY = this.playerSprite.y - moveDistance;
+      if (!this.checkCollision(this.playerSprite.x, newY)) {
+        this.playerSprite.y = newY;
+        moved = true;
+        direction = 'up';
+      }
     } else if (this.wasdKeys.S.isDown || this.cursors.down.isDown) {
-      this.playerSprite.y += moveDistance;
-      moved = true;
-      direction = 'down';
+      const newY = this.playerSprite.y + moveDistance;
+      if (!this.checkCollision(this.playerSprite.x, newY)) {
+        this.playerSprite.y = newY;
+        moved = true;
+        direction = 'down';
+      }
     }
 
     // Update player direction in game state for testing
