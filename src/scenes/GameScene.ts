@@ -72,7 +72,15 @@ export default class GameScene extends Phaser.Scene {
     }
 
     // Generate maze with random seed
-    const mazeData = generateMaze(this.gameState.maze_seed);
+    let mazeData: MazeData;
+    try {
+      mazeData = generateMaze(this.gameState.maze_seed);
+    } catch (error) {
+      console.error('Failed to generate solvable maze after 3 attempts:', error);
+      // Create a fallback maze - simple path from start to exit
+      mazeData = this.createFallbackMaze();
+    }
+
     const mazeWithCoins = placeCoins(mazeData, 8); // Place 8 coins
 
     // Store maze data for later use (we'll need to add this to GameState later)
@@ -758,5 +766,61 @@ export default class GameScene extends Phaser.Scene {
     if (moved) {
       this.checkExitReached();
     }
+  }
+
+  /**
+   * Creates a simple fallback maze when maze generation fails
+   * This ensures the game remains playable even if maze generation fails
+   */
+  private createFallbackMaze(): MazeData {
+    const width = 21;
+    const height = 21;
+
+    // Initialize grid with walls
+    const grid: number[][] = [];
+    for (let y = 0; y < height; y++) {
+      grid[y] = [];
+      for (let x = 0; x < width; x++) {
+        grid[y][x] = 1; // WALL
+      }
+    }
+
+    // Create a simple straight path from start (1,1) to exit (19,19)
+    const startX = 1;
+    const startY = 1;
+    const exitX = 19;
+    const exitY = 19;
+
+    // Clear a straight horizontal path
+    for (let x = startX; x <= exitX; x++) {
+      grid[startY][x] = 0; // FLOOR
+    }
+
+    // Clear a straight vertical path from the end of horizontal to exit
+    for (let y = startY; y <= exitY; y++) {
+      grid[y][exitX] = 0; // FLOOR
+    }
+
+    // Add some variation to make it more interesting but still guaranteed solvable
+    // Add a small detour around the middle
+    const midX = Math.floor(width / 2);
+    const midY = Math.floor(height / 2);
+
+    // Create a small loop in the middle for visual interest
+    if (midX > 2 && midY > 2) {
+      grid[midY - 1][midX] = 0; // FLOOR
+      grid[midY][midX - 1] = 0; // FLOOR
+      grid[midY + 1][midX] = 0; // FLOOR
+      grid[midY][midX + 1] = 0; // FLOOR
+    }
+
+    return {
+      grid,
+      width,
+      height,
+      coin_positions: [],
+      exit_position: { x: exitX, y: exitY },
+      start_position: { x: startX, y: startY }
+    };
   }
 }
