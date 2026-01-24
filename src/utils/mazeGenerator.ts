@@ -181,3 +181,62 @@ function connectExitToMaze(grid: number[][], exitX: number, exitY: number): void
     grid[exitY - 1][exitX] = FLOOR;
   }
 }
+
+/**
+ * Places coins randomly on floor tiles, excluding start and exit positions
+ * @param mazeData The maze data to place coins in
+ * @param count The number of coins to place (will be clamped to 5-10 range)
+ * @returns Updated MazeData with coins placed
+ */
+export function placeCoins(mazeData: MazeData, count: number): MazeData {
+  // Clamp count to valid range
+  const actualCount = Math.max(5, Math.min(10, count));
+
+  // Create list of available floor tiles (excluding start and exit positions)
+  const availableTiles: { x: number; y: number }[] = [];
+
+  for (let y = 0; y < mazeData.height; y++) {
+    for (let x = 0; x < mazeData.width; x++) {
+      // Check if it's a floor tile and not start or exit position
+      if (
+        mazeData.grid[y][x] === FLOOR &&
+        !(x === mazeData.start_position.x && y === mazeData.start_position.y) &&
+        !(x === mazeData.exit_position.x && y === mazeData.exit_position.y)
+      ) {
+        availableTiles.push({ x, y });
+      }
+    }
+  }
+
+  // Check if we have enough available tiles
+  if (availableTiles.length < actualCount) {
+    console.info('Coin placement limited by available tiles.');
+    // Place as many as possible, minimum 5
+    const coinsToPlace = Math.max(5, Math.min(actualCount, availableTiles.length));
+
+    // Shuffle available tiles and take the first coinsToPlace
+    const shuffledTiles = [...availableTiles].sort(() => Math.random() - 0.5);
+    const selectedTiles = shuffledTiles.slice(0, coinsToPlace);
+
+    // Create coin positions with unique IDs
+    mazeData.coin_positions = selectedTiles.map((tile, index) => ({
+      x: tile.x,
+      y: tile.y,
+      id: `coin_${index}`
+    }));
+  } else {
+    // We have enough tiles, place the requested number
+    // Shuffle available tiles and take the first actualCount
+    const shuffledTiles = [...availableTiles].sort(() => Math.random() - 0.5);
+    const selectedTiles = shuffledTiles.slice(0, actualCount);
+
+    // Create coin positions with unique IDs
+    mazeData.coin_positions = selectedTiles.map((tile, index) => ({
+      x: tile.x,
+      y: tile.y,
+      id: `coin_${index}`
+    }));
+  }
+
+  return mazeData;
+}
