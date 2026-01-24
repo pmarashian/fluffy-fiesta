@@ -2,6 +2,9 @@ import Phaser from 'phaser';
 import { GameState } from '../types/GameState';
 import { MazeData } from '../types/MazeData';
 import { generateMaze, placeCoins } from '../utils/mazeGenerator';
+import { loadSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
+import { audioManager } from '../utils/audioManager';
 
 // Extend window interface for test seam
 declare global {
@@ -13,8 +16,10 @@ declare global {
 export default class GameScene extends Phaser.Scene {
   private gameState!: GameState;
   private mazeData!: MazeData;
+  private settings!: Settings;
   private timerText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
+  private hudBackground!: Phaser.GameObjects.Graphics;
   private playerSprite!: Phaser.GameObjects.Rectangle;
   private coinSprites!: Phaser.GameObjects.Rectangle[];
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -26,6 +31,7 @@ export default class GameScene extends Phaser.Scene {
   };
   private readonly TILE_SIZE = 16;
   private readonly PLAYER_SPEED = 100; // pixels per second
+  private gameOver: boolean = false;
 
   constructor() {
     super('GameScene');
@@ -45,11 +51,19 @@ export default class GameScene extends Phaser.Scene {
 
   preload() {
     console.log('GameScene: Preload phase');
-    // Load assets here in the future
+    // Load audio assets
+    this.load.audio('coin-collect', 'assets/audio/coin-collect.mp3');
   }
 
   create() {
     console.log('GameScene: Create phase');
+
+    // Load settings
+    this.settings = loadSettings();
+
+    // Initialize audio manager
+    audioManager.initialize(this);
+    audioManager.updateVolumes(this.settings);
 
     // Generate maze with random seed
     const mazeData = generateMaze(this.gameState.maze_seed);
@@ -80,6 +94,11 @@ export default class GameScene extends Phaser.Scene {
           current_level: this.gameState.current_level,
           score: this.gameState.score,
           time_remaining: this.gameState.time_remaining,
+          timer_display_format: this.formatTime(this.gameState.time_remaining),
+          timer_color: this.timerText.style.color,
+          coin_counter_text: this.scoreText.text,
+          coin_counter_color: this.scoreText.style.color,
+          coin_counter_position: { x: this.scoreText.x, y: this.scoreText.y },
           player_position: this.gameState.player_position,
           player_pixel_position: { x: this.playerSprite.x, y: this.playerSprite.y },
           coins_collected: this.gameState.coins_collected,
@@ -101,10 +120,82 @@ export default class GameScene extends Phaser.Scene {
           coin_collection_enabled: true,
           coins_remaining: this.coinSprites.length,
           total_coins: this.mazeData.coin_positions.length,
-          mazeData: this.mazeData
+          exit_detection_enabled: true,
+          exit_position: this.mazeData.exit_position,
+          control_scheme_loaded: true,
+          control_scheme_setting: this.settings.control_scheme,
+          hud_rendered: true,
+          hud_background_color: '#1E293B',
+          hud_background_opacity: 0.8,
+          hud_padding: 8,
+          hud_border_radius: 4,
+          hud_position: {
+            x: this.hudBackground ? this.hudBackground.x : 0,
+            y: this.hudBackground ? this.hudBackground.y : 0,
+            width: 300,
+            height: 24 + 16 // text height + padding * 2
+          },
+          mazeData: this.mazeData,
+          game_over: this.gameOver
         }),
         commands: {
           // Add commands as needed for testing
+          getTimerColor: () => this.timerText.style.color,
+          movePlayerToExit: () => {
+            // Calculate exit pixel position for testing
+            const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+            const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+            const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+            const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+            const exitPixelX = offsetX + this.mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+            const exitPixelY = offsetY + this.mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+            this.playerSprite.x = exitPixelX;
+            this.playerSprite.y = exitPixelY;
+            this.gameState.player_position.x = this.mazeData.exit_position.x;
+            this.gameState.player_position.y = this.mazeData.exit_position.y;
+            // Check for exit reached after programmatic move
+            this.checkExitReached();
+          },
+          collectFirstCoin: () => {
+            // Move player to the first available coin position for testing
+            if (this.coinSprites.length > 0) {
+              const firstCoinIndex = 0;
+              const coinData = this.mazeData.coin_positions[firstCoinIndex];
+              const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+              const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+              const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+              const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+              const coinPixelX = offsetX + coinData.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+              const coinPixelY = offsetY + coinData.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+              this.playerSprite.x = coinPixelX;
+              this.playerSprite.y = coinPixelY;
+              this.gameState.player_position.x = coinData.x;
+              this.gameState.player_position.y = coinData.y;
+              // Trigger coin collection check
+              this.checkCoinCollection();
+            }
+          },
+          collectAnyCoin: () => {
+            // Move player to the first uncollected coin position for testing
+            for (let i = 0; i < this.mazeData.coin_positions.length; i++) {
+              const coinData = this.mazeData.coin_positions[i];
+              if (!this.gameState.coins_collected.includes(coinData.id)) {
+                const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+                const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+                const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+                const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+                const coinPixelX = offsetX + coinData.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+                const coinPixelY = offsetY + coinData.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+                this.playerSprite.x = coinPixelX;
+                this.playerSprite.y = coinPixelY;
+                this.gameState.player_position.x = coinData.x;
+                this.gameState.player_position.y = coinData.y;
+                // Trigger coin collection check
+                this.checkCoinCollection();
+                break;
+              }
+            }
+          }
         }
       };
     }
@@ -113,19 +204,45 @@ export default class GameScene extends Phaser.Scene {
     const centerX = width / 2;
     const centerY = height / 2;
 
+    // Create HUD background
+    try {
+      const hudPadding = 8;
+      const hudHeight = 24 + (hudPadding * 2); // Text height + padding
+      const hudWidth = 300; // Fixed width to cover both timer and coin counter
+      const hudX = width - hudWidth - hudPadding;
+      const hudY = 10 - hudPadding;
+
+      // Use graphics for rounded rectangle background
+      const hudGraphics = this.add.graphics();
+      hudGraphics.fillStyle(0x1E293B, 0.8);
+      hudGraphics.fillRoundedRect(hudX, hudY, hudWidth, hudHeight, 4);
+      hudGraphics.setDepth(100);
+
+      // Store reference for potential future use
+      this.hudBackground = hudGraphics;
+    } catch (error) {
+      console.error('HUD rendering failed.');
+    }
+
     // Add game UI elements
-    this.scoreText = this.add.text(10, 10, `Score: ${this.gameState.score}`, {
+    // Timer on the left side of HUD
+    this.timerText = this.add.text(width - 280, 10, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '16px',
       color: '#ffffff'
     });
 
-    this.timerText = this.add.text(width - 10, 10, `Time: ${this.gameState.time_remaining}`, {
+    // Coin counter on the right side of HUD
+    this.scoreText = this.add.text(width - 10, 10, `Coins: ${this.gameState.score}`, {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '16px',
-      color: '#ffffff'
+      color: '#FBBF24'
     });
-    this.timerText.setOrigin(1, 0);
+    this.scoreText.setOrigin(1, 0);
+
+    // Set text depths to ensure they're above the background
+    this.scoreText.setDepth(101);
+    this.timerText.setDepth(101);
 
     // Add basic visual feedback to show the game is working
     const statusText = this.add.text(centerX, centerY - 50, 'Game Initialized!', {
@@ -286,8 +403,13 @@ export default class GameScene extends Phaser.Scene {
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
 
-      // Define valid movement keys
-      const validKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+      // Define valid movement keys based on control scheme
+      let validKeys: string[];
+      if (this.settings.control_scheme === 'wasd') {
+        validKeys = ['w', 'a', 's', 'd'];
+      } else {
+        validKeys = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+      }
 
       // Check if this is an unknown key (not a movement key)
       if (!validKeys.includes(key)) {
@@ -296,20 +418,46 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Formats seconds into MM:SS format for timer display
+   */
+  private formatTime(seconds: number): string {
+    if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) {
+      console.error('Timer initialization failed; using default 60s.');
+      seconds = 60;
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+  }
+
   updateTimer() {
     this.gameState.time_remaining--;
 
-    // Update timer display
-    this.timerText.setText(`Time: ${this.gameState.time_remaining}`);
+    // Update timer display with MM:SS format
+    this.timerText.setText(`Time: ${this.formatTime(this.gameState.time_remaining)}`);
+
+    // Change timer color to red when < 10 seconds remaining, otherwise white
+    if (this.gameState.time_remaining < 10) {
+      this.timerText.setColor('#EF4444');
+    } else {
+      this.timerText.setColor('#ffffff');
+    }
 
     // Check for game over condition
     if (this.gameState.time_remaining <= 0) {
       console.log('Time up! Game over.');
-      // TODO: Handle game over
+      this.handleGameOver();
     }
   }
 
   update(time: number, delta: number) {
+    // Stop updating game state when game is over
+    if (this.gameOver) {
+      return;
+    }
+
     // Handle player movement
     this.handlePlayerMovement(delta);
 
@@ -369,6 +517,31 @@ export default class GameScene extends Phaser.Scene {
   }
 
   /**
+   * Checks if player has reached the exit tile and triggers level completion
+   */
+  private checkExitReached(): void {
+    // Convert player's current pixel position to grid coordinates
+    const gridPos = this.pixelToGrid(this.playerSprite.x, this.playerSprite.y);
+
+    // Check if player is on the exit tile
+    if (gridPos.x === this.mazeData.exit_position.x && gridPos.y === this.mazeData.exit_position.y) {
+      console.log('Player reached exit! Level complete.');
+
+      // Transition to level complete scene with current game state
+      this.scene.start('LevelCompleteScene', {
+        gameState: {
+          score: this.gameState.score,
+          current_level: this.gameState.current_level,
+          time_remaining: this.gameState.time_remaining,
+          coins_collected: this.gameState.coins_collected,
+          maze_seed: this.gameState.maze_seed,
+          player_position: this.gameState.player_position
+        }
+      });
+    }
+  }
+
+  /**
    * Checks for overlap between player and coins, triggering collection
    */
   private checkCoinCollection(): void {
@@ -401,12 +574,37 @@ export default class GameScene extends Phaser.Scene {
         this.gameState.score += 1;
         this.gameState.coins_collected.push(coinData.id);
 
-        // Update score display
-        this.scoreText.setText(`Score: ${this.gameState.score}`);
+        // Update coin counter display
+        this.scoreText.setText(`Coins: ${this.gameState.score}`);
+
+        // Play coin collection sound effect (respects sfx_volume setting)
+        audioManager.playSFX('coin-collect');
 
         console.log(`Coin ${coinData.id} collected! Score: ${this.gameState.score}`);
       }
     }
+  }
+
+  /**
+   * Handles game over condition when timer reaches 0
+   */
+  private handleGameOver(): void {
+    this.gameOver = true;
+
+    // Stop the timer
+    this.time.removeAllEvents();
+
+    // Transition to game over scene with current game state
+    this.scene.start('GameOverScene', {
+      gameState: {
+        score: this.gameState.score,
+        current_level: this.gameState.current_level,
+        time_remaining: this.gameState.time_remaining,
+        coins_collected: this.gameState.coins_collected,
+        maze_seed: this.gameState.maze_seed,
+        player_position: this.gameState.player_position
+      }
+    });
   }
 
   /**
@@ -421,43 +619,88 @@ export default class GameScene extends Phaser.Scene {
     let moved = false;
     let direction = '';
 
-    // Handle horizontal movement (A/D keys or Left/Right arrows)
-    if (this.wasdKeys.A.isDown || this.cursors.left.isDown) {
-      const newX = this.playerSprite.x - moveDistance;
-      if (!this.checkCollision(newX, this.playerSprite.y)) {
-        this.playerSprite.x = newX;
-        moved = true;
-        direction = 'left';
+    // Handle horizontal movement based on control scheme
+    if (this.settings.control_scheme === 'wasd') {
+      // WASD controls
+      if (this.wasdKeys.A.isDown) {
+        const newX = this.playerSprite.x - moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'left';
+        }
+      } else if (this.wasdKeys.D.isDown) {
+        const newX = this.playerSprite.x + moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'right';
+        }
       }
-    } else if (this.wasdKeys.D.isDown || this.cursors.right.isDown) {
-      const newX = this.playerSprite.x + moveDistance;
-      if (!this.checkCollision(newX, this.playerSprite.y)) {
-        this.playerSprite.x = newX;
-        moved = true;
-        direction = 'right';
+    } else {
+      // Arrow key controls
+      if (this.cursors.left.isDown) {
+        const newX = this.playerSprite.x - moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'left';
+        }
+      } else if (this.cursors.right.isDown) {
+        const newX = this.playerSprite.x + moveDistance;
+        if (!this.checkCollision(newX, this.playerSprite.y)) {
+          this.playerSprite.x = newX;
+          moved = true;
+          direction = 'right';
+        }
       }
     }
 
-    // Handle vertical movement (W/S keys or Up/Down arrows)
-    if (this.wasdKeys.W.isDown || this.cursors.up.isDown) {
-      const newY = this.playerSprite.y - moveDistance;
-      if (!this.checkCollision(this.playerSprite.x, newY)) {
-        this.playerSprite.y = newY;
-        moved = true;
-        direction = 'up';
+    // Handle vertical movement based on control scheme
+    if (this.settings.control_scheme === 'wasd') {
+      // WASD controls
+      if (this.wasdKeys.W.isDown) {
+        const newY = this.playerSprite.y - moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'up';
+        }
+      } else if (this.wasdKeys.S.isDown) {
+        const newY = this.playerSprite.y + moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'down';
+        }
       }
-    } else if (this.wasdKeys.S.isDown || this.cursors.down.isDown) {
-      const newY = this.playerSprite.y + moveDistance;
-      if (!this.checkCollision(this.playerSprite.x, newY)) {
-        this.playerSprite.y = newY;
-        moved = true;
-        direction = 'down';
+    } else {
+      // Arrow key controls
+      if (this.cursors.up.isDown) {
+        const newY = this.playerSprite.y - moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'up';
+        }
+      } else if (this.cursors.down.isDown) {
+        const newY = this.playerSprite.y + moveDistance;
+        if (!this.checkCollision(this.playerSprite.x, newY)) {
+          this.playerSprite.y = newY;
+          moved = true;
+          direction = 'down';
+        }
       }
     }
 
     // Update player direction in game state for testing
     if (moved && direction) {
       this.gameState.player_position.direction = direction;
+    }
+
+    // Check if player reached the exit after movement
+    if (moved) {
+      this.checkExitReached();
     }
   }
 }

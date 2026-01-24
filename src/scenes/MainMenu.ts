@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import HighScoresScene from './HighScoresScene';
 
 // Extend window interface for test seam
 declare global {
@@ -109,12 +110,10 @@ export default class MainMenu extends Phaser.Scene {
         this.scene.start('GameScene', gameState);
         break;
       case 'High Scores':
-        // TODO: Implement high scores scene
-        console.log('High Scores button clicked');
+        this.scene.start('HighScoresScene');
         break;
       case 'Settings':
-        // TODO: Implement settings scene
-        console.log('Settings button clicked');
+        this.scene.start('SettingsScene');
         break;
       case 'Quit':
         // For web games, this might redirect to another page or show a message
