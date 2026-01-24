@@ -150,10 +150,22 @@ export class GameScene extends Phaser.Scene {
       color: '#ffffff'
     });
 
+    // Add coin counter on the right side of HUD at top
+    const coinText = this.add.text(
+      this.cameras.main.width - 16,
+      16,
+      `Coins: ${this.gameState.coins_collected.length}`,
+      {
+        fontSize: '24px',
+        color: '#FBBF24'
+      }
+    ).setOrigin(1, 0); // Anchor to top-right
+
     // Store UI references for updates
     this.data.set('scoreText', scoreText);
     this.data.set('timeText', timeText);
     this.data.set('levelText', levelText);
+    this.data.set('coinText', coinText);
   }
 
   private createMaze(): void {
@@ -255,7 +267,12 @@ export class GameScene extends Phaser.Scene {
       scoreText.setText(`Score: ${this.gameState.score}`);
     }
 
-    console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}`);
+    const coinText = this.data.get('coinText') as Phaser.GameObjects.Text;
+    if (coinText) {
+      coinText.setText(`Coins: ${this.gameState.coins_collected.length}`);
+    }
+
+    console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}, Coins: ${this.gameState.coins_collected.length}`);
   }
 
   update(time: number, delta: number): void {
