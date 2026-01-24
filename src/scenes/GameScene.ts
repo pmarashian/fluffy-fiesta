@@ -4,7 +4,12 @@ import { MazeData } from '../types/MazeData';
 
 export class GameScene extends Phaser.Scene {
   private player?: Phaser.Physics.Arcade.Sprite;
-  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasdKeys?: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
   private gameState?: GameState;
   private mazeData?: MazeData;
 
@@ -45,8 +50,15 @@ export class GameScene extends Phaser.Scene {
     );
     this.player.setCollideWorldBounds(true);
 
-    // Set up input
-    this.cursors = this.input.keyboard?.createCursorKeys();
+    // Set up WASD input
+    if (this.input.keyboard) {
+      this.wasdKeys = {
+        W: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+        A: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+        S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+        D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D)
+      };
+    }
 
     // Add game UI
     const scoreText = this.add.text(16, 16, `Score: ${this.gameState.score}`, {
@@ -130,25 +142,33 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(): void {
-    if (!this.player || !this.cursors) return;
+    if (!this.player || !this.wasdKeys) return;
 
-    // Handle player movement
-    const speed = 160;
+    // Handle player movement at 100 px/s
+    const speed = 100;
+    let velocityX = 0;
+    let velocityY = 0;
 
-    if (this.cursors.left?.isDown) {
-      this.player.setVelocityX(-speed);
-    } else if (this.cursors.right?.isDown) {
-      this.player.setVelocityX(speed);
-    } else {
-      this.player.setVelocityX(0);
+    // WASD movement
+    if (this.wasdKeys.A.isDown) {
+      velocityX = -speed;
+    } else if (this.wasdKeys.D.isDown) {
+      velocityX = speed;
     }
 
-    if (this.cursors.up?.isDown) {
-      this.player.setVelocityY(-speed);
-    } else if (this.cursors.down?.isDown) {
-      this.player.setVelocityY(speed);
-    } else {
-      this.player.setVelocityY(0);
+    if (this.wasdKeys.W.isDown) {
+      velocityY = -speed;
+    } else if (this.wasdKeys.S.isDown) {
+      velocityY = speed;
+    }
+
+    this.player.setVelocity(velocityX, velocityY);
+
+    // Face direction of movement
+    if (velocityX !== 0 || velocityY !== 0) {
+      // Calculate angle in degrees (Phaser uses radians, but we can work with degrees)
+      const angle = Phaser.Math.RadToDeg(Math.atan2(velocityY, velocityX));
+      this.player.setAngle(angle);
     }
   }
 }
