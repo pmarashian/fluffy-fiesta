@@ -209,3 +209,59 @@ function generateCoinPositions(
 
   return coinPositions;
 }
+
+/**
+ * Places coins randomly on floor tiles in existing maze data
+ * @param mazeData The maze data to modify
+ * @param count The number of coins to place (will be clamped to 5-10)
+ */
+export function placeCoins(mazeData: MazeData, count: number): void {
+  // Clamp count to valid range (5-10)
+  const clampedCount = Math.max(5, Math.min(10, count));
+
+  // Collect all available floor tiles (excluding start and exit positions)
+  const availableTiles: Array<[number, number]> = [];
+  for (let y = 0; y < mazeData.grid.length; y++) {
+    for (let x = 0; x < mazeData.grid[y].length; x++) {
+      if (
+        mazeData.grid[y][x] === 0 && // Is floor tile
+        !(x === mazeData.start_position.x && y === mazeData.start_position.y) && // Not start position
+        !(x === mazeData.exit_position.x && y === mazeData.exit_position.y) // Not exit position
+      ) {
+        availableTiles.push([x, y]);
+      }
+    }
+  }
+
+  // Clear existing coin positions
+  mazeData.coin_positions = [];
+
+  // Check if we have enough tiles
+  if (availableTiles.length < clampedCount) {
+    // Place minimum 5 coins and log message
+    const coinsToPlace = Math.min(5, availableTiles.length);
+    console.info('Coin placement limited by available tiles.');
+
+    // Place all available tiles as coins (up to 5)
+    for (let i = 0; i < coinsToPlace; i++) {
+      const [x, y] = availableTiles[i];
+      mazeData.coin_positions.push({
+        x,
+        y,
+        id: `coin_${i}`
+      });
+    }
+  } else {
+    // Shuffle available tiles and place the requested number of coins
+    const shuffledTiles = Phaser.Math.RND.shuffle(availableTiles);
+
+    for (let i = 0; i < clampedCount; i++) {
+      const [x, y] = shuffledTiles[i];
+      mazeData.coin_positions.push({
+        x,
+        y,
+        id: `coin_${i}`
+      });
+    }
+  }
+}
