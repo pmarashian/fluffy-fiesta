@@ -32,6 +32,57 @@ export class GameScene extends Phaser.Scene {
     graphics.fillRect(0, 0, 32, 32);
     graphics.generateTexture('player', 32, 32);
     graphics.destroy();
+
+    // Create coin sprites with unique visual identifiers
+    this.createCoinSprites();
+  }
+
+  /**
+   * Creates unique 16x16 pixel coin sprites for different coin types
+   */
+  private createCoinSprites(): void {
+    // Coin type 0: Gold coin (yellow with gold accents)
+    this.createCoinSprite('coin_0', 0xffff00, 0xffd700, 0xb8860b);
+
+    // Coin type 1: Silver coin (gray with silver accents)
+    this.createCoinSprite('coin_1', 0xc0c0c0, 0xaaaaaa, 0x808080);
+
+    // Coin type 2: Bronze coin (brown with bronze accents)
+    this.createCoinSprite('coin_2', 0xcd7f32, 0xb87333, 0xa0522d);
+
+    // Coin type 3+: Copper coin (reddish-brown with copper accents)
+    this.createCoinSprite('coin_3', 0xb87333, 0xa0522d, 0x8b4513);
+  }
+
+  /**
+   * Creates a single 16x16 coin sprite with specified colors
+   */
+  private createCoinSprite(key: string, primaryColor: number, secondaryColor: number, accentColor: number): void {
+    const graphics = this.add.graphics();
+
+    // Clear graphics
+    graphics.clear();
+
+    // Draw coin background (circle)
+    graphics.fillStyle(primaryColor);
+    graphics.fillCircle(8, 8, 7);
+
+    // Draw coin border
+    graphics.lineStyle(1, accentColor);
+    graphics.strokeCircle(8, 8, 7);
+
+    // Draw inner design (simple cross pattern)
+    graphics.lineStyle(2, secondaryColor);
+    graphics.beginPath();
+    graphics.moveTo(4, 8);
+    graphics.lineTo(12, 8);
+    graphics.moveTo(8, 4);
+    graphics.lineTo(8, 12);
+    graphics.strokePath();
+
+    // Generate texture
+    graphics.generateTexture(key, 16, 16);
+    graphics.destroy();
   }
 
   create(): void {
@@ -137,13 +188,17 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
-    // Add coin sprites
+    // Add coin sprites (16x16 pixels with unique visual identifiers)
     this.mazeData.coin_positions.forEach(coin => {
-      const coinSprite = this.add.circle(
+      // Extract coin index from ID (e.g., "coin_0" -> 0, "coin-0" -> 0)
+      const coinIndex = parseInt(coin.id.split('_').pop() || coin.id.split('-').pop() || '0', 10);
+      const coinType = Math.min(coinIndex, 3); // Limit to 4 coin types (0-3)
+      const spriteKey = `coin_${coinType}`;
+
+      const coinSprite = this.add.sprite(
         coin.x * tileSize + tileSize / 2,
         coin.y * tileSize + tileSize / 2,
-        8,
-        0xffff00 // Yellow coins
+        spriteKey
       );
       this.physics.add.existing(coinSprite, true); // true = static body
     });
