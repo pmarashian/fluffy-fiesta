@@ -15,7 +15,16 @@ export default class GameScene extends Phaser.Scene {
   private mazeData!: MazeData;
   private timerText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
+  private playerSprite!: Phaser.GameObjects.Rectangle;
+  private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
+  private wasdKeys!: {
+    W: Phaser.Input.Keyboard.Key;
+    A: Phaser.Input.Keyboard.Key;
+    S: Phaser.Input.Keyboard.Key;
+    D: Phaser.Input.Keyboard.Key;
+  };
   private readonly TILE_SIZE = 16;
+  private readonly PLAYER_SPEED = 100; // pixels per second
 
   constructor() {
     super('GameScene');
@@ -51,6 +60,12 @@ export default class GameScene extends Phaser.Scene {
     // Render the maze
     this.renderMaze();
 
+    // Create player sprite at start position
+    this.createPlayerSprite();
+
+    // Setup input handling
+    this.setupInput();
+
     // Setup test seam for verification
     if (typeof window !== 'undefined') {
       window.__TEST__ = {
@@ -62,10 +77,12 @@ export default class GameScene extends Phaser.Scene {
           score: this.gameState.score,
           time_remaining: this.gameState.time_remaining,
           player_position: this.gameState.player_position,
+          player_pixel_position: { x: this.playerSprite.x, y: this.playerSprite.y },
           coins_collected: this.gameState.coins_collected,
           maze_seed: this.gameState.maze_seed,
           maze_rendered: true,
-          maze_dimensions: `${this.mazeData.width}x${this.mazeData.height}`
+          maze_dimensions: `${this.mazeData.width}x${this.mazeData.height}`,
+          player_sprite_created: true
         }),
         commands: {
           // Add commands as needed for testing
@@ -169,6 +186,45 @@ export default class GameScene extends Phaser.Scene {
     graphics.fillRect(startPixelX + 4, startPixelY + 4, this.TILE_SIZE - 8, this.TILE_SIZE - 8);
   }
 
+  /**
+   * Creates the player sprite at the start position
+   */
+  private createPlayerSprite(): void {
+    // Calculate maze offset (same as renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Convert grid coordinates to pixel coordinates
+    const playerPixelX = offsetX + this.mazeData.start_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const playerPixelY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+    // Create player sprite as a blue rectangle
+    this.playerSprite = this.add.rectangle(playerPixelX, playerPixelY, this.TILE_SIZE - 4, this.TILE_SIZE - 4, 0x0088ff);
+    this.playerSprite.setOrigin(0.5, 0.5);
+
+    // Update game state with current player position
+    this.gameState.player_position.x = this.mazeData.start_position.x;
+    this.gameState.player_position.y = this.mazeData.start_position.y;
+  }
+
+  /**
+   * Sets up keyboard input handling for WASD and arrow keys
+   */
+  private setupInput(): void {
+    // Create cursor keys (arrow keys)
+    this.cursors = this.input.keyboard!.createCursorKeys();
+
+    // Create WASD keys
+    this.wasdKeys = {
+      W: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+      A: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+      S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+      D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
+    };
+  }
+
   updateTimer() {
     this.gameState.time_remaining--;
 
@@ -182,7 +238,47 @@ export default class GameScene extends Phaser.Scene {
     }
   }
 
-  update() {
-    // Game loop logic will go here
+  update(time: number, delta: number) {
+    // Handle player movement
+    this.handlePlayerMovement(delta);
+  }
+
+  /**
+   * Handles player movement based on WASD/arrow key input
+   * Moves at 100 pixels per second with smooth continuous movement
+   */
+  private handlePlayerMovement(delta: number): void {
+    const speed = this.PLAYER_SPEED; // pixels per second
+    const moveDistance = (speed * delta) / 1000; // convert to pixels per frame
+
+    let moved = false;
+    let direction = '';
+
+    // Handle horizontal movement (A/D keys or Left/Right arrows)
+    if (this.wasdKeys.A.isDown || this.cursors.left.isDown) {
+      this.playerSprite.x -= moveDistance;
+      moved = true;
+      direction = 'left';
+    } else if (this.wasdKeys.D.isDown || this.cursors.right.isDown) {
+      this.playerSprite.x += moveDistance;
+      moved = true;
+      direction = 'right';
+    }
+
+    // Handle vertical movement (W/S keys or Up/Down arrows)
+    if (this.wasdKeys.W.isDown || this.cursors.up.isDown) {
+      this.playerSprite.y -= moveDistance;
+      moved = true;
+      direction = 'up';
+    } else if (this.wasdKeys.S.isDown || this.cursors.down.isDown) {
+      this.playerSprite.y += moveDistance;
+      moved = true;
+      direction = 'down';
+    }
+
+    // Update player direction in game state for testing
+    if (moved && direction) {
+      this.gameState.player_position.direction = direction;
+    }
   }
 }
