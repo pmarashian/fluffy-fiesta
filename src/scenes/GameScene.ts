@@ -19,6 +19,7 @@ export class GameScene extends Phaser.Scene {
     left: Phaser.Input.Keyboard.Key;
     right: Phaser.Input.Keyboard.Key;
   };
+  private timerAccumulator: number = 0;
 
   constructor() {
     super('GameScene');
@@ -27,6 +28,7 @@ export class GameScene extends Phaser.Scene {
   init(data: { gameState: GameState; mazeData: MazeData }) {
     this.gameState = data.gameState;
     this.mazeData = data.mazeData;
+
   }
 
   /**
@@ -126,6 +128,7 @@ export class GameScene extends Phaser.Scene {
     };
   }
 
+
   preload() {
     // Load coin sprites
     this.load.image('coin_0', 'https://api.pixellab.ai/mcp/map-objects/0aa3fd51-2cf2-4732-b66b-098700b29ffa/download');
@@ -183,14 +186,21 @@ export class GameScene extends Phaser.Scene {
       backgroundColor: '#000000',
       padding: { x: 8, y: 4 }
     }).setOrigin(0, 0.5);
+    scoreText.name = 'scoreText';
 
-    const timeText = this.add.text(this.cameras.main.width - 10, topY, `Time: ${this.gameState.time_remaining}s`, {
+    // Format time as MM:SS
+    const minutes = Math.floor(this.gameState.time_remaining / 60);
+    const seconds = this.gameState.time_remaining % 60;
+    const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+    const timeText = this.add.text(this.cameras.main.width - 10, topY, `Time: ${timeString}`, {
       fontSize: '16px',
       color: '#ffffff',
       fontFamily: 'Arial',
       backgroundColor: '#000000',
       padding: { x: 8, y: 4 }
     }).setOrigin(1, 0.5);
+    timeText.name = 'timeText';
 
     // Add test seam for automated testing
     (window as any).__TEST__ = {
@@ -204,7 +214,8 @@ export class GameScene extends Phaser.Scene {
           height: this.mazeData.height,
           coinCount: this.mazeData.coin_positions.length,
           mazeSeed: this.gameState.maze_seed,
-          rendered: true
+          rendered: true,
+          coinsRemaining: this.children.list.filter(child => child.name === 'coin').length
         },
         mazeElements: {
           walls: this.children.list.filter(child => child.name === 'wall').length,
@@ -228,6 +239,9 @@ export class GameScene extends Phaser.Scene {
 
 
   update(time: number, delta: number) {
+    // Handle timer countdown
+    this.updateTimer(delta);
+
     // Handle player movement
     this.handlePlayerMovement(delta);
   }
@@ -273,6 +287,9 @@ export class GameScene extends Phaser.Scene {
 
       // Update player facing direction (change color based on direction)
       this.updatePlayerFacing(facingDirection);
+
+      // Check for coin collection at new position
+      this.checkCoinCollection(newX, newY);
     }
     // If collision detected, don't move and don't update facing direction
   }
@@ -316,6 +333,114 @@ export class GameScene extends Phaser.Scene {
     }
 
     return true; // No collision
+  }
+
+  /**
+   * Handle coin collection when player overlaps with a coin
+   */
+  private collectCoin(player: any, coin: any): void {
+    const coinSprite = coin as Phaser.GameObjects.Sprite;
+    const coinId = coinSprite.texture.key; // coin_0, coin_1, etc.
+
+    // Check if coin has already been collected
+    if (this.gameState.coins_collected.includes(coinId)) {
+      console.warn(`Coin ${coinId} already collected.`);
+      return;
+    }
+
+    // Add coin to collected array
+    this.gameState.coins_collected.push(coinId);
+
+    // Increment score by 1
+    this.gameState.score += 1;
+
+    // Remove coin from map immediately
+    coinSprite.destroy();
+
+    // Update score display
+    this.updateScoreDisplay();
+  }
+
+  /**
+   * Check if player position overlaps with any coins and collect them
+   */
+  private checkCoinCollection(playerX: number, playerY: number): void {
+    // Get all remaining coins
+    const coins = this.children.list.filter(child => child.name === 'coin') as Phaser.GameObjects.Sprite[];
+
+    // Check each coin for overlap with player
+    coins.forEach(coin => {
+      // Check if player overlaps with coin (simple bounding box check)
+      const playerHalfWidth = 6; // player is 12x12 pixels
+      const playerHalfHeight = 6;
+      const coinHalfWidth = 8; // coin is 16x16 pixels
+      const coinHalfHeight = 8;
+
+      const overlapX = Math.abs(playerX - coin.x) < (playerHalfWidth + coinHalfWidth);
+      const overlapY = Math.abs(playerY - coin.y) < (playerHalfHeight + coinHalfHeight);
+
+      if (overlapX && overlapY) {
+        // Player overlaps with coin - collect it
+        this.collectCoin(this.player, coin);
+      }
+    });
+  }
+
+  /**
+   * Update the score display text
+   */
+  private updateScoreDisplay(): void {
+    // Find and update the score text object
+    const scoreText = this.children.list.find(child =>
+      child.name === 'scoreText'
+    ) as Phaser.GameObjects.Text;
+
+    if (scoreText) {
+      scoreText.setText(`Score: ${this.gameState.score}`);
+    }
+  }
+
+  /**
+   * Update timer countdown using frame delta accumulation
+   */
+  private updateTimer(delta: number): void {
+    // Ensure time_remaining is properly initialized
+    if (typeof this.gameState.time_remaining !== 'number' || isNaN(this.gameState.time_remaining)) {
+      console.error('Timer initialization failed; using default 60s.');
+      this.gameState.time_remaining = 60;
+    }
+
+    // Accumulate delta time (delta is in milliseconds)
+    this.timerAccumulator += delta;
+
+    // Update every 1000ms (1 second)
+    if (this.timerAccumulator >= 1000) {
+      // Decrement time remaining
+      this.gameState.time_remaining = Math.max(0, this.gameState.time_remaining - 1);
+
+      // Update timer display
+      this.updateTimerDisplay();
+
+      // Reset accumulator
+      this.timerAccumulator -= 1000;
+    }
+  }
+
+  /**
+   * Update the timer display text in MM:SS format
+   */
+  private updateTimerDisplay(): void {
+    // Find and update the time text object
+    const timeText = this.children.list.find(child =>
+      child.name === 'timeText'
+    ) as Phaser.GameObjects.Text;
+
+    if (timeText) {
+      const minutes = Math.floor(this.gameState.time_remaining / 60);
+      const seconds = this.gameState.time_remaining % 60;
+      const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      timeText.setText(`Time: ${timeString}`);
+    }
   }
 
   /**
