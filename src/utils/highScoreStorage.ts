@@ -1,0 +1,82 @@
+import { HighScore } from '../types/HighScore';
+
+const HIGH_SCORES_KEY = 'pixel-maze-high-scores';
+
+/**
+ * Saves a high score to localStorage
+ * @param score The score to save
+ * @param level The level achieved
+ */
+export function saveHighScore(score: number, level: number): void {
+  try {
+    // Check if localStorage is available
+    if (typeof Storage === 'undefined') {
+      console.warn('localStorage not available; high scores will not persist.');
+      return;
+    }
+
+    // Create the high score object with current timestamp
+    const highScore: HighScore = {
+      score,
+      level,
+      timestamp: new Date().toISOString()
+    };
+
+    // Load existing high scores
+    const existingScores = getHighScores();
+
+    // Add the new score to the list
+    existingScores.push(highScore);
+
+    // Save the updated list
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify(existingScores));
+  } catch (error) {
+    console.warn('Failed to save high score to localStorage:', error);
+  }
+}
+
+/**
+ * Retrieves the top 10 high scores from localStorage, sorted by score descending
+ * @returns Array of HighScore objects (maximum 10, sorted by score descending)
+ */
+export function getHighScores(): HighScore[] {
+  try {
+    // Check if localStorage is available
+    if (typeof Storage === 'undefined') {
+      console.warn('localStorage not available; returning empty high scores.');
+      return [];
+    }
+
+    const stored = localStorage.getItem(HIGH_SCORES_KEY);
+    if (!stored) {
+      return [];
+    }
+
+    const parsed = JSON.parse(stored);
+
+    // Validate the parsed data structure
+    if (!Array.isArray(parsed)) {
+      console.warn('Invalid high scores data structure, returning empty array');
+      return [];
+    }
+
+    // Filter and validate each high score object
+    const validScores: HighScore[] = parsed
+      .filter((item): item is HighScore => {
+        return (
+          typeof item === 'object' &&
+          item !== null &&
+          typeof item.score === 'number' &&
+          typeof item.level === 'number' &&
+          typeof item.timestamp === 'string'
+        );
+      })
+      .sort((a, b) => b.score - a.score) // Sort by score descending
+      .slice(0, 10); // Take top 10
+
+    return validScores;
+  } catch (error) {
+    console.warn('Failed to load high scores from localStorage, returning empty array:', error);
+    return [];
+  }
+}
