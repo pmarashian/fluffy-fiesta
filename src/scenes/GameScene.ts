@@ -98,6 +98,9 @@ export default class GameScene extends Phaser.Scene {
             x: sprite.x,
             y: sprite.y
           })),
+          coin_collection_enabled: true,
+          coins_remaining: this.coinSprites.length,
+          total_coins: this.mazeData.coin_positions.length,
           mazeData: this.mazeData
         }),
         commands: {
@@ -309,6 +312,9 @@ export default class GameScene extends Phaser.Scene {
   update(time: number, delta: number) {
     // Handle player movement
     this.handlePlayerMovement(delta);
+
+    // Check for coin collection
+    this.checkCoinCollection();
   }
 
   /**
@@ -360,6 +366,47 @@ export default class GameScene extends Phaser.Scene {
     }
 
     return false; // No collision
+  }
+
+  /**
+   * Checks for overlap between player and coins, triggering collection
+   */
+  private checkCoinCollection(): void {
+    // Get player bounds for overlap detection
+    const playerBounds = this.playerSprite.getBounds();
+
+    // Check each coin sprite for overlap
+    for (let i = this.coinSprites.length - 1; i >= 0; i--) {
+      const coinSprite = this.coinSprites[i];
+      const coinBounds = coinSprite.getBounds();
+
+      // Check if player bounds overlap with coin bounds
+      if (Phaser.Geom.Intersects.RectangleToRectangle(playerBounds, coinBounds)) {
+        // Get the corresponding coin data
+        const coinData = this.mazeData.coin_positions[i];
+
+        // Check if this coin was already collected
+        if (this.gameState.coins_collected.includes(coinData.id)) {
+          console.warn(`Coin ${coinData.id} already collected.`);
+          continue;
+        }
+
+        // Remove coin from display
+        coinSprite.destroy();
+
+        // Remove coin from sprites array
+        this.coinSprites.splice(i, 1);
+
+        // Update game state
+        this.gameState.score += 1;
+        this.gameState.coins_collected.push(coinData.id);
+
+        // Update score display
+        this.scoreText.setText(`Score: ${this.gameState.score}`);
+
+        console.log(`Coin ${coinData.id} collected! Score: ${this.gameState.score}`);
+      }
+    }
   }
 
   /**
