@@ -5,6 +5,7 @@ import { MazeData } from '../types/MazeData';
 export class GameScene extends Phaser.Scene {
   private player?: Phaser.Physics.Arcade.Sprite;
   private walls?: Phaser.Physics.Arcade.StaticGroup;
+  private coins?: Phaser.Physics.Arcade.Group;
   private wasdKeys?: {
     W: Phaser.Input.Keyboard.Key;
     A: Phaser.Input.Keyboard.Key;
@@ -13,6 +14,7 @@ export class GameScene extends Phaser.Scene {
   };
   private gameState?: GameState;
   private mazeData?: MazeData;
+  private timerAccumulator: number = 0;
 
   constructor() {
     super('GameScene');
@@ -107,6 +109,13 @@ export class GameScene extends Phaser.Scene {
       this.physics.add.collider(this.player, this.walls);
     }
 
+    // Add overlap detection for coin collection
+    if (this.coins) {
+      this.physics.add.overlap(this.player, this.coins, (player, coin) => {
+        this.collectCoin(player, coin);
+      }, undefined, this);
+    }
+
     // Set up WASD input
     if (this.input.keyboard) {
       this.wasdKeys = {
@@ -131,7 +140,7 @@ export class GameScene extends Phaser.Scene {
       color: '#ffffff'
     });
 
-    const timeText = this.add.text(16, 48, `Time: ${this.gameState.time_remaining}`, {
+    const timeText = this.add.text(16, 48, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
       fontSize: '24px',
       color: '#ffffff'
     });
@@ -154,6 +163,9 @@ export class GameScene extends Phaser.Scene {
 
     // Create walls physics group
     this.walls = this.physics.add.staticGroup();
+
+    // Create coins physics group
+    this.coins = this.physics.add.group();
 
     // Create maze walls and floors
     for (let y = 0; y < this.mazeData.height; y++) {
@@ -195,12 +207,14 @@ export class GameScene extends Phaser.Scene {
       const coinType = Math.min(coinIndex, 3); // Limit to 4 coin types (0-3)
       const spriteKey = `coin_${coinType}`;
 
-      const coinSprite = this.add.sprite(
+      const coinSprite = this.physics.add.sprite(
         coin.x * tileSize + tileSize / 2,
         coin.y * tileSize + tileSize / 2,
         spriteKey
       );
-      this.physics.add.existing(coinSprite, true); // true = static body
+      coinSprite.setImmovable(true); // Make coin static (can't be pushed)
+      coinSprite.setData('coinId', coin.id); // Store coin ID for collection
+      this.coins!.add(coinSprite);
     });
 
     // Mark exit position (make it green)
@@ -213,8 +227,42 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
-  update(): void {
+  /**
+   * Handles coin collection when player overlaps with a coin
+   */
+  private collectCoin(player: any, coin: any): void {
+    if (!this.gameState) return;
+
+    const coinSprite = coin as Phaser.Physics.Arcade.Sprite;
+    const coinId = coinSprite.getData('coinId');
+
+    // Check for duplicate collection
+    if (this.gameState.coins_collected.includes(coinId)) {
+      console.warn(`Coin ${coinId} already collected.`);
+      return;
+    }
+
+    // Remove coin from map
+    coinSprite.destroy();
+
+    // Update game state
+    this.gameState.score += 1;
+    this.gameState.coins_collected.push(coinId);
+
+    // Update UI
+    const scoreText = this.data.get('scoreText') as Phaser.GameObjects.Text;
+    if (scoreText) {
+      scoreText.setText(`Score: ${this.gameState.score}`);
+    }
+
+    console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}`);
+  }
+
+  update(time: number, delta: number): void {
     if (!this.player || !this.wasdKeys) return;
+
+    // Update timer every second using delta accumulation
+    this.updateTimer(delta);
 
     // Handle player movement at 100 px/s
     const speed = 100;
@@ -241,6 +289,64 @@ export class GameScene extends Phaser.Scene {
       // Calculate angle in degrees (Phaser uses radians, but we can work with degrees)
       const angle = Phaser.Math.RadToDeg(Math.atan2(velocityY, velocityX));
       this.player.setAngle(angle);
+    }
+  }
+
+  /**
+   * Updates the game timer using frame delta accumulation
+   */
+  private updateTimer(delta: number): void {
+    if (!this.gameState) return;
+
+    try {
+      // Accumulate delta time
+      this.timerAccumulator += delta;
+
+      // Update timer every second (1000ms)
+      if (this.timerAccumulator >= 1000) {
+        this.timerAccumulator -= 1000;
+
+        // Decrement timer if not already at 0
+        if (this.gameState.time_remaining > 0) {
+          this.gameState.time_remaining -= 1;
+          this.updateTimerDisplay();
+        }
+      }
+    } catch (error) {
+      console.error('Timer initialization failed; using default 60s.');
+      this.gameState.time_remaining = 60;
+      this.updateTimerDisplay();
+    }
+  }
+
+  /**
+   * Updates the timer display in MM:SS format
+   */
+  private updateTimerDisplay(): void {
+    if (!this.gameState) return;
+
+    try {
+      const timeText = this.data.get('timeText') as Phaser.GameObjects.Text;
+      if (timeText) {
+        const formattedTime = this.formatTime(this.gameState.time_remaining);
+        timeText.setText(`Time: ${formattedTime}`);
+      }
+    } catch (error) {
+      console.error('Timer display update failed:', error);
+    }
+  }
+
+  /**
+   * Formats seconds into MM:SS format
+   */
+  private formatTime(seconds: number): string {
+    try {
+      const minutes = Math.floor(seconds / 60);
+      const remainingSeconds = seconds % 60;
+      return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+    } catch (error) {
+      console.error('Time formatting failed:', error);
+      return '00:00';
     }
   }
 }
