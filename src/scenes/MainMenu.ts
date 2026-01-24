@@ -113,8 +113,7 @@ export default class MainMenu extends Phaser.Scene {
         this.scene.start('HighScoresScene');
         break;
       case 'Settings':
-        // TODO: Implement settings scene
-        console.log('Settings button clicked');
+        this.scene.start('SettingsScene');
         break;
       case 'Quit':
         // For web games, this might redirect to another page or show a message
