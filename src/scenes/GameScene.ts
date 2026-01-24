@@ -13,6 +13,12 @@ export class GameScene extends Phaser.Scene {
     S: Phaser.Input.Keyboard.Key;
     D: Phaser.Input.Keyboard.Key;
   };
+  private arrowKeys!: {
+    up: Phaser.Input.Keyboard.Key;
+    down: Phaser.Input.Keyboard.Key;
+    left: Phaser.Input.Keyboard.Key;
+    right: Phaser.Input.Keyboard.Key;
+  };
 
   constructor() {
     super('GameScene');
@@ -73,8 +79,9 @@ export class GameScene extends Phaser.Scene {
       const pixelX = offsetX + coin.x * tileSize + tileSize/2;
       const pixelY = offsetY + coin.y * tileSize + tileSize/2;
 
-      // Render coin as a yellow circle
-      const coinSprite = this.add.circle(pixelX, pixelY, tileSize/4, 0xffff00);
+      // Render coin as a 16x16 sprite with unique visual identifier based on ID
+      const coinSprite = this.add.sprite(pixelX, pixelY, coin.id);
+      coinSprite.setDisplaySize(tileSize, tileSize);
       coinSprite.name = 'coin';
     }
   }
@@ -109,10 +116,29 @@ export class GameScene extends Phaser.Scene {
       S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
       D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
     };
+
+    // Also create arrow keys explicitly
+    this.arrowKeys = {
+      up: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.UP),
+      down: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN),
+      left: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT),
+      right: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT)
+    };
   }
 
   preload() {
-    // Load game assets here
+    // Load coin sprites
+    this.load.image('coin_0', 'https://api.pixellab.ai/mcp/map-objects/0aa3fd51-2cf2-4732-b66b-098700b29ffa/download');
+    this.load.image('coin_1', 'https://api.pixellab.ai/mcp/map-objects/f8bfb672-73dd-4053-bebd-142499ed0ddc/download');
+    this.load.image('coin_2', 'https://api.pixellab.ai/mcp/map-objects/b87181b0-3dd2-44b8-b957-b3f5b93efc09/download');
+    this.load.image('coin_3', 'https://api.pixellab.ai/mcp/map-objects/65c2d8b8-2a78-49e0-875d-746b658e787e/download');
+    // Fallback to coin_0 for any additional coins
+    this.load.image('coin_4', 'https://api.pixellab.ai/mcp/map-objects/0aa3fd51-2cf2-4732-b66b-098700b29ffa/download');
+    this.load.image('coin_5', 'https://api.pixellab.ai/mcp/map-objects/f8bfb672-73dd-4053-bebd-142499ed0ddc/download');
+    this.load.image('coin_6', 'https://api.pixellab.ai/mcp/map-objects/0aa3fd51-2cf2-4732-b66b-098700b29ffa/download');
+    this.load.image('coin_7', 'https://api.pixellab.ai/mcp/map-objects/f8bfb672-73dd-4053-bebd-142499ed0ddc/download');
+    this.load.image('coin_8', 'https://api.pixellab.ai/mcp/map-objects/0aa3fd51-2cf2-4732-b66b-098700b29ffa/download');
+    this.load.image('coin_9', 'https://api.pixellab.ai/mcp/map-objects/f8bfb672-73dd-4053-bebd-142499ed0ddc/download');
   }
 
   create() {
@@ -124,6 +150,19 @@ export class GameScene extends Phaser.Scene {
 
     // Setup input controls
     this.setupInput();
+
+    // Add keydown event listener for unknown key warnings
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+      const expectedKeys = [
+        'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', // WASD
+        'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', // Arrow keys
+        ' ' // Spacebar
+      ];
+
+      if (!expectedKeys.includes(event.key)) {
+        console.warn(`Unknown input key: ${event.key}`);
+      }
+    });
 
     // Display game state information overlay
     const centerX = this.cameras.main.width / 2;
@@ -203,29 +242,80 @@ export class GameScene extends Phaser.Scene {
     let facingDirection = 'down'; // default
 
     // Check WASD keys for movement
-    if (this.wasd.W.isDown) {
+    if (this.wasd.W.isDown || this.arrowKeys.up.isDown || this.cursors.up.isDown) {
       velocityY = -speed;
       facingDirection = 'up';
-    } else if (this.wasd.S.isDown) {
+    } else if (this.wasd.S.isDown || this.arrowKeys.down.isDown || this.cursors.down.isDown) {
       velocityY = speed;
       facingDirection = 'down';
     }
 
-    if (this.wasd.A.isDown) {
+    if (this.wasd.A.isDown || this.arrowKeys.left.isDown || this.cursors.left.isDown) {
       velocityX = -speed;
       facingDirection = 'left';
-    } else if (this.wasd.D.isDown) {
+    } else if (this.wasd.D.isDown || this.arrowKeys.right.isDown || this.cursors.right.isDown) {
       velocityX = speed;
       facingDirection = 'right';
     }
 
+    // Check for unknown keys and warn
+    // This will be handled by the keydown event listener below
+
     // Apply movement (delta is in milliseconds, so divide by 1000)
     const deltaSeconds = delta / 1000;
-    this.player.x += velocityX * deltaSeconds;
-    this.player.y += velocityY * deltaSeconds;
+    const newX = this.player.x + velocityX * deltaSeconds;
+    const newY = this.player.y + velocityY * deltaSeconds;
 
-    // Update player facing direction (change color based on direction)
-    this.updatePlayerFacing(facingDirection);
+    // Check collision before moving - only move if the new position is valid
+    if (this.isPositionValid(newX, newY)) {
+      this.player.x = newX;
+      this.player.y = newY;
+
+      // Update player facing direction (change color based on direction)
+      this.updatePlayerFacing(facingDirection);
+    }
+    // If collision detected, don't move and don't update facing direction
+  }
+
+  /**
+   * Check if a position would collide with walls
+   */
+  private isPositionValid(x: number, y: number): boolean {
+    const TILE_SIZE = 16;
+    const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
+    const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40; // +40 for UI space
+
+    // Player size is 12x12 pixels (0.75 tiles)
+    const playerHalfWidth = 6; // 12/2 pixels
+    const playerHalfHeight = 6; // 12/2 pixels
+
+    // Check all four corners of the player's bounding box
+    const corners = [
+      { x: x - playerHalfWidth, y: y - playerHalfHeight }, // top-left
+      { x: x + playerHalfWidth, y: y - playerHalfHeight }, // top-right
+      { x: x - playerHalfWidth, y: y + playerHalfHeight }, // bottom-left
+      { x: x + playerHalfWidth, y: y + playerHalfHeight }  // bottom-right
+    ];
+
+    // Check if any corner is in a wall
+    for (const corner of corners) {
+      // Convert corner pixel position to grid coordinates
+      const cornerGridX = Math.floor((corner.x - mazeOffsetX) / TILE_SIZE);
+      const cornerGridY = Math.floor((corner.y - mazeOffsetY) / TILE_SIZE);
+
+      // Check bounds
+      if (cornerGridX < 0 || cornerGridX >= this.mazeData.width ||
+          cornerGridY < 0 || cornerGridY >= this.mazeData.height) {
+        return false; // Out of bounds
+      }
+
+      // Check if this grid cell is a wall (0 = wall, 1 = floor)
+      if (this.mazeData.grid[cornerGridY][cornerGridX] === 0) {
+        return false; // Collision with wall
+      }
+    }
+
+    return true; // No collision
   }
 
   /**
