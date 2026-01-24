@@ -106,8 +106,8 @@ export class MainMenu extends Phaser.Scene {
         });
         break;
       case 'High Scores':
-        // TODO: Navigate to high scores scene
-        console.log('High Scores clicked');
+        console.log('Launching High Scores modal');
+        this.scene.launch('HighScoresModal');
         break;
       case 'Settings':
         // TODO: Navigate to settings scene

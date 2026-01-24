@@ -3,6 +3,7 @@ import { MainMenu } from './scenes/MainMenu';
 import { GameScene } from './scenes/GameScene';
 import { LevelCompleteScene } from './scenes/LevelCompleteScene';
 import { GameOverScene } from './scenes/GameOverScene';
+import { HighScoresModal } from './scenes/HighScoresModal';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -17,7 +18,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false
     }
   },
-  scene: [MainMenu, GameScene, LevelCompleteScene, GameOverScene]
+  scene: [MainMenu, GameScene, LevelCompleteScene, GameOverScene, HighScoresModal]
 };
 
 new Phaser.Game(config);
