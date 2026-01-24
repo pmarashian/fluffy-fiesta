@@ -107,6 +107,8 @@ export default class GameScene extends Phaser.Scene {
           coin_collection_enabled: true,
           coins_remaining: this.coinSprites.length,
           total_coins: this.mazeData.coin_positions.length,
+          exit_detection_enabled: true,
+          exit_position: this.mazeData.exit_position,
           hud_rendered: true,
           hud_background_color: '#1E293B',
           hud_background_opacity: 0.8,
@@ -122,7 +124,22 @@ export default class GameScene extends Phaser.Scene {
         }),
         commands: {
           // Add commands as needed for testing
-          getTimerColor: () => this.timerText.style.color
+          getTimerColor: () => this.timerText.style.color,
+          movePlayerToExit: () => {
+            // Calculate exit pixel position for testing
+            const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+            const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+            const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+            const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+            const exitPixelX = offsetX + this.mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+            const exitPixelY = offsetY + this.mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+            this.playerSprite.x = exitPixelX;
+            this.playerSprite.y = exitPixelY;
+            this.gameState.player_position.x = this.mazeData.exit_position.x;
+            this.gameState.player_position.y = this.mazeData.exit_position.y;
+            // Check for exit reached after programmatic move
+            this.checkExitReached();
+          }
         }
       };
     }
@@ -434,6 +451,31 @@ export default class GameScene extends Phaser.Scene {
   }
 
   /**
+   * Checks if player has reached the exit tile and triggers level completion
+   */
+  private checkExitReached(): void {
+    // Convert player's current pixel position to grid coordinates
+    const gridPos = this.pixelToGrid(this.playerSprite.x, this.playerSprite.y);
+
+    // Check if player is on the exit tile
+    if (gridPos.x === this.mazeData.exit_position.x && gridPos.y === this.mazeData.exit_position.y) {
+      console.log('Player reached exit! Level complete.');
+
+      // Transition to level complete scene with current game state
+      this.scene.start('LevelCompleteScene', {
+        gameState: {
+          score: this.gameState.score,
+          current_level: this.gameState.current_level,
+          time_remaining: this.gameState.time_remaining,
+          coins_collected: this.gameState.coins_collected,
+          maze_seed: this.gameState.maze_seed,
+          player_position: this.gameState.player_position
+        }
+      });
+    }
+  }
+
+  /**
    * Checks for overlap between player and coins, triggering collection
    */
   private checkCoinCollection(): void {
@@ -523,6 +565,11 @@ export default class GameScene extends Phaser.Scene {
     // Update player direction in game state for testing
     if (moved && direction) {
       this.gameState.player_position.direction = direction;
+    }
+
+    // Check if player reached the exit after movement
+    if (moved) {
+      this.checkExitReached();
     }
   }
 }
