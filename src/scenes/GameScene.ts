@@ -16,6 +16,7 @@ export default class GameScene extends Phaser.Scene {
   private timerText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private playerSprite!: Phaser.GameObjects.Rectangle;
+  private coinSprites!: Phaser.GameObjects.Rectangle[];
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasdKeys!: {
     W: Phaser.Input.Keyboard.Key;
@@ -60,6 +61,9 @@ export default class GameScene extends Phaser.Scene {
     // Render the maze
     this.renderMaze();
 
+    // Render coins on floor tiles
+    this.renderCoins();
+
     // Create player sprite at start position
     this.createPlayerSprite();
 
@@ -83,7 +87,18 @@ export default class GameScene extends Phaser.Scene {
           maze_rendered: true,
           maze_dimensions: `${this.mazeData.width}x${this.mazeData.height}`,
           player_sprite_created: true,
-          collision_detection_enabled: true
+          collision_detection_enabled: true,
+          coins_rendered: true,
+          coin_count: this.coinSprites.length,
+          coin_positions: this.mazeData.coin_positions,
+          coin_sprite_info: this.coinSprites.map((sprite, index) => ({
+            id: index,
+            width: sprite.width,
+            height: sprite.height,
+            x: sprite.x,
+            y: sprite.y
+          })),
+          mazeData: this.mazeData
         }),
         commands: {
           // Add commands as needed for testing
@@ -188,6 +203,45 @@ export default class GameScene extends Phaser.Scene {
   }
 
   /**
+   * Renders coins as 16x16 pixel yellow sprites on floor tiles
+   * Only renders coins from MazeData.coin_positions on floor tiles (not walls, start, or exit)
+   */
+  private renderCoins(): void {
+    this.coinSprites = [];
+
+    // Calculate maze offset (same as renderMaze)
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Render each coin
+    for (const coin of this.mazeData.coin_positions) {
+      // Verify this coin is on a floor tile (not wall, start, or exit)
+      const tileValue = this.mazeData.grid[coin.y][coin.x];
+
+      // Skip if not on floor tile, or if it's the start or exit position
+      if (tileValue !== 0 ||
+          (coin.x === this.mazeData.start_position.x && coin.y === this.mazeData.start_position.y) ||
+          (coin.x === this.mazeData.exit_position.x && coin.y === this.mazeData.exit_position.y)) {
+        console.warn(`Coin at (${coin.x}, ${coin.y}) is not on a valid floor tile - skipping`);
+        continue;
+      }
+
+      // Convert grid coordinates to pixel coordinates (center of tile)
+      const pixelX = offsetX + coin.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+      const pixelY = offsetY + coin.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+      // Create coin sprite as a yellow rectangle
+      const coinSprite = this.add.rectangle(pixelX, pixelY, this.TILE_SIZE, this.TILE_SIZE, 0xffff00);
+      coinSprite.setOrigin(0.5, 0.5);
+
+      // Store reference for potential future use (like removal when collected)
+      this.coinSprites.push(coinSprite);
+    }
+  }
+
+  /**
    * Creates the player sprite at the start position
    */
   private createPlayerSprite(): void {
@@ -226,7 +280,7 @@ export default class GameScene extends Phaser.Scene {
     };
 
     // Add global keydown listener for unknown key warnings
-    this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
 
       // Define valid movement keys
