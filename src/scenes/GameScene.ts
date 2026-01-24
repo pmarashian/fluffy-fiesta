@@ -80,6 +80,7 @@ export default class GameScene extends Phaser.Scene {
           current_level: this.gameState.current_level,
           score: this.gameState.score,
           time_remaining: this.gameState.time_remaining,
+          timer_display_format: this.formatTime(this.gameState.time_remaining),
           player_position: this.gameState.player_position,
           player_pixel_position: { x: this.playerSprite.x, y: this.playerSprite.y },
           coins_collected: this.gameState.coins_collected,
@@ -120,7 +121,7 @@ export default class GameScene extends Phaser.Scene {
       color: '#ffffff'
     });
 
-    this.timerText = this.add.text(width - 10, 10, `Time: ${this.gameState.time_remaining}`, {
+    this.timerText = this.add.text(width - 10, 10, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '16px',
       color: '#ffffff'
@@ -296,11 +297,25 @@ export default class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Formats seconds into MM:SS format for timer display
+   */
+  private formatTime(seconds: number): string {
+    if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) {
+      console.error('Timer initialization failed; using default 60s.');
+      seconds = 60;
+    }
+
+    const minutes = Math.floor(seconds / 60);
+    const remainingSeconds = seconds % 60;
+    return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+  }
+
   updateTimer() {
     this.gameState.time_remaining--;
 
-    // Update timer display
-    this.timerText.setText(`Time: ${this.gameState.time_remaining}`);
+    // Update timer display with MM:SS format
+    this.timerText.setText(`Time: ${this.formatTime(this.gameState.time_remaining)}`);
 
     // Check for game over condition
     if (this.gameState.time_remaining <= 0) {
