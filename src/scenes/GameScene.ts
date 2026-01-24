@@ -15,6 +15,7 @@ export default class GameScene extends Phaser.Scene {
   private mazeData!: MazeData;
   private timerText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
+  private hudBackground!: Phaser.GameObjects.Graphics;
   private playerSprite!: Phaser.GameObjects.Rectangle;
   private coinSprites!: Phaser.GameObjects.Rectangle[];
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
@@ -106,6 +107,17 @@ export default class GameScene extends Phaser.Scene {
           coin_collection_enabled: true,
           coins_remaining: this.coinSprites.length,
           total_coins: this.mazeData.coin_positions.length,
+          hud_rendered: true,
+          hud_background_color: '#1E293B',
+          hud_background_opacity: 0.8,
+          hud_padding: 8,
+          hud_border_radius: 4,
+          hud_position: {
+            x: this.hudBackground ? this.hudBackground.x : 0,
+            y: this.hudBackground ? this.hudBackground.y : 0,
+            width: 300,
+            height: 24 + 16 // text height + padding * 2
+          },
           mazeData: this.mazeData
         }),
         commands: {
@@ -119,19 +131,45 @@ export default class GameScene extends Phaser.Scene {
     const centerX = width / 2;
     const centerY = height / 2;
 
-    // Add game UI elements
-    this.scoreText = this.add.text(width - 150, 10, `Coins: ${this.gameState.score}`, {
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontSize: '16px',
-      color: '#FBBF24'
-    });
+    // Create HUD background
+    try {
+      const hudPadding = 8;
+      const hudHeight = 24 + (hudPadding * 2); // Text height + padding
+      const hudWidth = 300; // Fixed width to cover both timer and coin counter
+      const hudX = width - hudWidth - hudPadding;
+      const hudY = 10 - hudPadding;
 
-    this.timerText = this.add.text(width - 10, 10, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
+      // Use graphics for rounded rectangle background
+      const hudGraphics = this.add.graphics();
+      hudGraphics.fillStyle(0x1E293B, 0.8);
+      hudGraphics.fillRoundedRect(hudX, hudY, hudWidth, hudHeight, 4);
+      hudGraphics.setDepth(100);
+
+      // Store reference for potential future use
+      this.hudBackground = hudGraphics;
+    } catch (error) {
+      console.error('HUD rendering failed.');
+    }
+
+    // Add game UI elements
+    // Timer on the left side of HUD
+    this.timerText = this.add.text(width - 280, 10, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '16px',
       color: '#ffffff'
     });
-    this.timerText.setOrigin(1, 0);
+
+    // Coin counter on the right side of HUD
+    this.scoreText = this.add.text(width - 10, 10, `Coins: ${this.gameState.score}`, {
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontSize: '16px',
+      color: '#FBBF24'
+    });
+    this.scoreText.setOrigin(1, 0);
+
+    // Set text depths to ensure they're above the background
+    this.scoreText.setDepth(101);
+    this.timerText.setDepth(101);
 
     // Add basic visual feedback to show the game is working
     const statusText = this.add.text(centerX, centerY - 50, 'Game Initialized!', {
