@@ -193,9 +193,12 @@ export class GameScene extends Phaser.Scene {
     const seconds = this.gameState.time_remaining % 60;
     const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 
+    // Set initial color based on remaining time
+    const initialColor = this.gameState.time_remaining < 10 ? '#EF4444' : '#ffffff';
+
     const timeText = this.add.text(this.cameras.main.width - 10, topY, `Time: ${timeString}`, {
       fontSize: '16px',
-      color: '#ffffff',
+      color: initialColor,
       fontFamily: 'Arial',
       backgroundColor: '#000000',
       padding: { x: 8, y: 4 }
@@ -232,6 +235,11 @@ export class GameScene extends Phaser.Scene {
             x: this.mazeData.start_position.x,
             y: this.mazeData.start_position.y
           }
+        },
+        timer: {
+          timeRemaining: this.gameState.time_remaining,
+          isRed: this.gameState.time_remaining < 10,
+          displayFormat: 'MM:SS'
         }
       })
     };
@@ -439,7 +447,12 @@ export class GameScene extends Phaser.Scene {
       const minutes = Math.floor(this.gameState.time_remaining / 60);
       const seconds = this.gameState.time_remaining % 60;
       const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+      // Change color to red (#EF4444) when less than 10 seconds remaining
+      const color = this.gameState.time_remaining < 10 ? '#EF4444' : '#ffffff';
+
       timeText.setText(`Time: ${timeString}`);
+      timeText.setColor(color);
     }
   }
 
