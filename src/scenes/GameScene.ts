@@ -81,6 +81,7 @@ export default class GameScene extends Phaser.Scene {
           score: this.gameState.score,
           time_remaining: this.gameState.time_remaining,
           timer_display_format: this.formatTime(this.gameState.time_remaining),
+          timer_color: this.timerText.style.color,
           player_position: this.gameState.player_position,
           player_pixel_position: { x: this.playerSprite.x, y: this.playerSprite.y },
           coins_collected: this.gameState.coins_collected,
@@ -106,6 +107,7 @@ export default class GameScene extends Phaser.Scene {
         }),
         commands: {
           // Add commands as needed for testing
+          getTimerColor: () => this.timerText.style.color
         }
       };
     }
@@ -316,6 +318,13 @@ export default class GameScene extends Phaser.Scene {
 
     // Update timer display with MM:SS format
     this.timerText.setText(`Time: ${this.formatTime(this.gameState.time_remaining)}`);
+
+    // Change timer color to red when < 10 seconds remaining, otherwise white
+    if (this.gameState.time_remaining < 10) {
+      this.timerText.setColor('#EF4444');
+    } else {
+      this.timerText.setColor('#ffffff');
+    }
 
     // Check for game over condition
     if (this.gameState.time_remaining <= 0) {
