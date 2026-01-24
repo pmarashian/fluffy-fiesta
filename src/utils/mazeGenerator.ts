@@ -1,0 +1,183 @@
+import { MazeData } from '../types/MazeData';
+
+/**
+ * Maze tile constants
+ */
+const WALL = 1;
+const FLOOR = 0;
+
+/**
+ * Directions for maze generation (up, down, left, right)
+ */
+const DIRECTIONS = [
+  { x: 0, y: -2 }, // Up (move 2 cells to avoid creating loops)
+  { x: 0, y: 2 },  // Down
+  { x: -2, y: 0 }, // Left
+  { x: 2, y: 0 }   // Right
+];
+
+/**
+ * Generates a solvable maze using recursive backtracking algorithm
+ * @param seed Optional seed for reproducible mazes
+ * @returns MazeData object with 21x21 grid
+ */
+export function generateMaze(seed?: number): MazeData {
+  const width = 21;
+  const height = 21;
+
+  // Initialize grid with walls
+  const grid: number[][] = [];
+  for (let y = 0; y < height; y++) {
+    grid[y] = [];
+    for (let x = 0; x < width; x++) {
+      grid[y][x] = WALL;
+    }
+  }
+
+  // Set up seeded random if provided
+  let randomGenerator: () => number;
+  if (seed !== undefined) {
+    // Simple seeded random implementation
+    let seedValue = seed;
+    randomGenerator = () => {
+      seedValue = (seedValue * 9301 + 49297) % 233280;
+      return seedValue / 233280;
+    };
+  } else {
+    randomGenerator = Math.random;
+  }
+
+  // Start position
+  const startX = 1;
+  const startY = 1;
+
+  // Recursive backtracking function
+  function carveMaze(x: number, y: number): void {
+    // Mark current cell as floor
+    grid[y][x] = FLOOR;
+
+    // Shuffle directions for randomness
+    const shuffledDirections = [...DIRECTIONS].sort(() => randomGenerator() - 0.5);
+
+    // Try each direction
+    for (const dir of shuffledDirections) {
+      const newX = x + dir.x;
+      const newY = y + dir.y;
+
+      // Check if new position is valid and is a wall
+      if (newX >= 1 && newX < width - 1 && newY >= 1 && newY < height - 1 && grid[newY][newX] === WALL) {
+        // Check if there's a wall between current and new position
+        const wallX = x + dir.x / 2;
+        const wallY = y + dir.y / 2;
+
+        if (grid[wallY][wallX] === WALL) {
+          // Remove wall and continue carving
+          grid[wallY][wallX] = FLOOR;
+          carveMaze(newX, newY);
+        }
+      }
+    }
+  }
+
+  // Start carving from start position
+  carveMaze(startX, startY);
+
+  // Ensure exit is accessible (carve path if needed)
+  const exitX = 19;
+  const exitY = 19;
+  grid[exitY][exitX] = FLOOR;
+
+  // Validate maze is solvable using flood fill
+  if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
+    // If not solvable, try to connect exit to a nearby floor tile
+    connectExitToMaze(grid, exitX, exitY);
+  }
+
+  // Create coin positions (empty for now, can be added later)
+  const coinPositions: { x: number; y: number; id: string }[] = [];
+
+  return {
+    grid,
+    width,
+    height,
+    coin_positions: coinPositions,
+    exit_position: { x: exitX, y: exitY },
+    start_position: { x: startX, y: startY }
+  };
+}
+
+/**
+ * Validates that a path exists from start to exit using flood fill
+ */
+function isMazeSolvable(grid: number[][], startX: number, startY: number, exitX: number, exitY: number): boolean {
+  const width = grid[0].length;
+  const height = grid.length;
+  const visited: boolean[][] = [];
+
+  // Initialize visited array
+  for (let y = 0; y < height; y++) {
+    visited[y] = new Array(width).fill(false);
+  }
+
+  // Flood fill from start position
+  function floodFill(x: number, y: number): boolean {
+    // Check bounds and walls
+    if (x < 0 || x >= width || y < 0 || y >= height || grid[y][x] === WALL || visited[y][x]) {
+      return false;
+    }
+
+    // Check if we reached the exit
+    if (x === exitX && y === exitY) {
+      return true;
+    }
+
+    visited[y][x] = true;
+
+    // Try all four directions
+    const directions = [
+      { x: 0, y: -1 }, // Up
+      { x: 0, y: 1 },  // Down
+      { x: -1, y: 0 }, // Left
+      { x: 1, y: 0 }   // Right
+    ];
+
+    for (const dir of directions) {
+      if (floodFill(x + dir.x, y + dir.y)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  return floodFill(startX, startY);
+}
+
+/**
+ * Connects the exit to the nearest floor tile if it's isolated
+ */
+function connectExitToMaze(grid: number[][], exitX: number, exitY: number): void {
+  const directions = [
+    { x: 0, y: -1 }, // Up
+    { x: 0, y: 1 },  // Down
+    { x: -1, y: 0 }, // Left
+    { x: 1, y: 0 }   // Right
+  ];
+
+  // Try to connect to adjacent floor tiles
+  for (const dir of directions) {
+    const checkX = exitX + dir.x;
+    const checkY = exitY + dir.y;
+
+    if (checkX >= 0 && checkX < grid[0].length && checkY >= 0 && checkY < grid.length && grid[checkY][checkX] === FLOOR) {
+      // Found a floor tile adjacent to exit, ensure it's connected
+      grid[exitY][exitX] = FLOOR;
+      return;
+    }
+  }
+
+  // If no adjacent floor tiles, connect to the tile above (should be safe)
+  if (exitY > 1) {
+    grid[exitY - 1][exitX] = FLOOR;
+  }
+}
