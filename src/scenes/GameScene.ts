@@ -81,6 +81,9 @@ export default class GameScene extends Phaser.Scene {
     // Render the maze
     this.renderMaze();
 
+    // Setup camera to show full maze without scrolling
+    this.setupCameraForFullMaze();
+
     // Render coins on floor tiles
     this.renderCoins();
 
@@ -145,7 +148,15 @@ export default class GameScene extends Phaser.Scene {
             height: 24 + 16 // text height + padding * 2
           },
           mazeData: this.mazeData,
-          game_over: this.gameOver
+          game_over: this.gameOver,
+          camera_zoom: this.cameras.main.zoom,
+          camera_scroll_x: this.cameras.main.scrollX,
+          camera_scroll_y: this.cameras.main.scrollY,
+          camera_center_x: this.cameras.main.centerX,
+          camera_center_y: this.cameras.main.centerY,
+          viewport_width: this.cameras.main.width,
+          viewport_height: this.cameras.main.height,
+          maze_pixel_dimensions: `${this.mazeData.width * this.TILE_SIZE}x${this.mazeData.height * this.TILE_SIZE}`
         }),
         commands: {
           // Add commands as needed for testing
@@ -288,6 +299,37 @@ export default class GameScene extends Phaser.Scene {
       callbackScope: this,
       loop: true
     });
+  }
+
+  /**
+   * Sets up camera to show the full 21x21 maze (336x336 pixels) without scrolling
+   * If viewport is too small, scales down to fit while maintaining aspect ratio
+   */
+  private setupCameraForFullMaze(): void {
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE; // 336 pixels
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE; // 336 pixels
+
+    const viewportWidth = this.cameras.main.width;
+    const viewportHeight = this.cameras.main.height;
+
+    // Calculate scale factor to fit the entire maze within viewport
+    const scaleX = viewportWidth / mazePixelWidth;
+    const scaleY = viewportHeight / mazePixelHeight;
+    const scaleFactor = Math.min(scaleX, scaleY);
+
+    // Apply scaling if viewport is too small (scaleFactor < 1)
+    if (scaleFactor < 1) {
+      this.cameras.main.setZoom(scaleFactor);
+      console.warn('Viewport too small; scaling maze to fit.');
+    }
+
+    // Center camera on maze center (accounting for scaling)
+    const mazeCenterX = mazePixelWidth / 2;
+    const mazeCenterY = mazePixelHeight / 2;
+    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
+
+    // Disable camera scrolling to keep maze fixed
+    this.cameras.main.setScroll(0, 0);
   }
 
   /**
