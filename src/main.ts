@@ -1,6 +1,10 @@
 import Phaser from 'phaser';
 import { MainMenu } from './scenes/MainMenu';
 import { GameScene } from './scenes/GameScene';
+import { LevelComplete } from './scenes/LevelComplete';
+import { GameOver } from './scenes/GameOver';
+import { HighScore } from './scenes/HighScore';
+import { Settings } from './scenes/Settings';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -8,7 +12,7 @@ const config: Phaser.Types.Core.GameConfig = {
   height: 600,
   parent: 'game-container',
   backgroundColor: '#2d2d2d',
-  scene: [MainMenu, GameScene],
+  scene: [MainMenu, GameScene, LevelComplete, GameOver, HighScore, Settings],
   physics: {
     default: 'arcade',
     arcade: {

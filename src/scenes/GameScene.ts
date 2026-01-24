@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { GameState } from '../types/GameState';
 import { MazeData } from '../types/MazeData';
+import { audioManager } from '../utils/audioManager';
+import { loadSettings } from '../utils/settingsStorage';
 
 export class GameScene extends Phaser.Scene {
   private gameState!: GameState;
@@ -20,6 +22,7 @@ export class GameScene extends Phaser.Scene {
     right: Phaser.Input.Keyboard.Key;
   };
   private timerAccumulator: number = 0;
+  private gameOver: boolean = false;
 
   constructor() {
     super('GameScene');
@@ -142,9 +145,28 @@ export class GameScene extends Phaser.Scene {
     this.load.image('coin_7', 'https://api.pixellab.ai/mcp/map-objects/f8bfb672-73dd-4053-bebd-142499ed0ddc/download');
     this.load.image('coin_8', 'https://api.pixellab.ai/mcp/map-objects/0aa3fd51-2cf2-4732-b66b-098700b29ffa/download');
     this.load.image('coin_9', 'https://api.pixellab.ai/mcp/map-objects/f8bfb672-73dd-4053-bebd-142499ed0ddc/download');
+
+    // Load coin sound effect
+    this.load.audio('coin_sfx', 'assets/audio/coin.mp3');
+
+    // Load win and lose sound effects
+    this.load.audio('win_sfx', 'assets/audio/win.mp3');
+    this.load.audio('lose_sfx', 'assets/audio/lose.mp3');
+
+    // Load background music
+    this.load.audio('background_music', 'assets/audio/background_music.mp3');
   }
 
   create() {
+    // Initialize audio manager
+    audioManager.init(this);
+
+    // Start background music if volume > 0
+    const settings = loadSettings();
+    if (settings.music_volume > 0) {
+      audioManager.playMusic('background_music');
+    }
+
     // Render the maze grid
     this.renderMaze();
 
@@ -167,11 +189,54 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
-    // Display game state information overlay
-    const centerX = this.cameras.main.width / 2;
-    const topY = 20;
+    // HUD positioning constants
+    const hudHeight = 40;
+    const hudY = 10;
+    const hudPadding = 8;
 
-    const levelText = this.add.text(centerX, topY, `Level: ${this.gameState.current_level}`, {
+    // Create HUD overlay at top of screen
+    try {
+      // HUD background: #1E293B with 80% opacity, rounded corners 4px
+      const hudBackground = this.add.rectangle(
+        this.cameras.main.width / 2,
+        hudY + hudHeight / 2,
+        this.cameras.main.width - 20,
+        hudHeight,
+        0x1E293B,
+        0.8
+      );
+      hudBackground.name = 'hudBackground';
+
+      // Timer display on left side of HUD
+      const minutes = Math.floor(this.gameState.time_remaining / 60);
+      const seconds = this.gameState.time_remaining % 60;
+      const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      const initialColor = this.gameState.time_remaining < 10 ? '#EF4444' : '#ffffff';
+
+      const timeText = this.add.text(hudPadding + 10, hudY + hudHeight / 2, `Time: ${timeString}`, {
+        fontSize: '16px',
+        color: initialColor,
+        fontFamily: 'Arial'
+      }).setOrigin(0, 0.5);
+      timeText.name = 'timeText';
+
+      // Coin counter display on right side of HUD
+      const coinCount = this.gameState.coins_collected.length;
+      const coinText = this.add.text(this.cameras.main.width - hudPadding - 10, hudY + hudHeight / 2, `Coins: ${coinCount}`, {
+        fontSize: '16px',
+        color: '#FBBF24', // gold color
+        fontFamily: 'Arial'
+      }).setOrigin(1, 0.5);
+      coinText.name = 'coinText';
+    } catch (error) {
+      console.error('HUD rendering failed.');
+    }
+
+    // Display game state information overlay (below HUD)
+    const centerX = this.cameras.main.width / 2;
+    const gameInfoY = hudY + hudHeight + 10;
+
+    const levelText = this.add.text(centerX, gameInfoY, `Level: ${this.gameState.current_level}`, {
       fontSize: '18px',
       color: '#ffffff',
       fontFamily: 'Arial',
@@ -179,7 +244,7 @@ export class GameScene extends Phaser.Scene {
       padding: { x: 10, y: 5 }
     }).setOrigin(0.5);
 
-    const scoreText = this.add.text(10, topY, `Score: ${this.gameState.score}`, {
+    const scoreText = this.add.text(10, gameInfoY, `Score: ${this.gameState.score}`, {
       fontSize: '16px',
       color: '#ffffff',
       fontFamily: 'Arial',
@@ -188,27 +253,39 @@ export class GameScene extends Phaser.Scene {
     }).setOrigin(0, 0.5);
     scoreText.name = 'scoreText';
 
-    // Format time as MM:SS
-    const minutes = Math.floor(this.gameState.time_remaining / 60);
-    const seconds = this.gameState.time_remaining % 60;
-    const timeString = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-
-    // Set initial color based on remaining time
-    const initialColor = this.gameState.time_remaining < 10 ? '#EF4444' : '#ffffff';
-
-    const timeText = this.add.text(this.cameras.main.width - 10, topY, `Time: ${timeString}`, {
-      fontSize: '16px',
-      color: initialColor,
-      fontFamily: 'Arial',
-      backgroundColor: '#000000',
-      padding: { x: 8, y: 4 }
-    }).setOrigin(1, 0.5);
-    timeText.name = 'timeText';
-
     // Add test seam for automated testing
     (window as any).__TEST__ = {
       ready: true,
       sceneKey: 'GameScene',
+      commands: {
+        collectTestCoin: () => {
+          // Simulate collecting a coin for testing (allows multiple collections)
+          const testCoinId = `test_coin_${Date.now()}`;
+          this.gameState.coins_collected.push(testCoinId);
+          this.gameState.score += 1;
+
+          // Play coin collection sound effect if SFX volume > 0
+          const settings = loadSettings();
+          if (settings.sfx_volume > 0) {
+            audioManager.playSFX('coin_sfx');
+          }
+
+          this.updateScoreDisplay();
+          this.updateCoinDisplay();
+        },
+        moveToExit: () => {
+          // Move player directly to exit position for testing level completion
+          const TILE_SIZE = 16;
+          const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
+          const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40;
+          const exitPixelX = mazeOffsetX + this.mazeData.exit_position.x * TILE_SIZE + TILE_SIZE/2;
+          const exitPixelY = mazeOffsetY + this.mazeData.exit_position.y * TILE_SIZE + TILE_SIZE/2;
+          this.player.x = exitPixelX;
+          this.player.y = exitPixelY;
+          // Immediately check for exit completion after moving
+          this.checkExitCompletion(exitPixelX, exitPixelY);
+        }
+      },
       state: () => ({
         scene: 'GameScene',
         gameState: this.gameState,
@@ -236,10 +313,56 @@ export class GameScene extends Phaser.Scene {
             y: this.mazeData.start_position.y
           }
         },
+        exit: {
+          position: {
+            x: this.mazeData.exit_position.x,
+            y: this.mazeData.exit_position.y
+          },
+          pixelPosition: (() => {
+            const TILE_SIZE = 16;
+            const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
+            const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40;
+            return {
+              x: mazeOffsetX + this.mazeData.exit_position.x * TILE_SIZE + TILE_SIZE/2,
+              y: mazeOffsetY + this.mazeData.exit_position.y * TILE_SIZE + TILE_SIZE/2
+            };
+          })()
+        },
         timer: {
           timeRemaining: this.gameState.time_remaining,
           isRed: this.gameState.time_remaining < 10,
           displayFormat: 'MM:SS'
+        },
+        coinCounter: {
+          collectedCount: this.gameState.coins_collected.length,
+          displayText: (() => {
+            const coinText = this.children.list.find(child => child.name === 'coinText') as Phaser.GameObjects.Text;
+            return coinText ? coinText.text : null;
+          })(),
+          isGoldColor: (() => {
+            const coinText = this.children.list.find(child => child.name === 'coinText') as Phaser.GameObjects.Text;
+            return coinText ? coinText.style.color === '#FBBF24' : false;
+          })()
+        },
+        hud: {
+          visible: (() => {
+            const hudBg = this.children.list.find(child => child.name === 'hudBackground') as Phaser.GameObjects.Rectangle;
+            return hudBg ? hudBg.visible : false;
+          })(),
+          backgroundColor: '#1E293B',
+          opacity: 0.8,
+          padding: 8,
+          borderRadius: 4,
+          timerOnLeft: (() => {
+            const timeText = this.children.list.find(child => child.name === 'timeText') as Phaser.GameObjects.Text;
+            const hudBg = this.children.list.find(child => child.name === 'hudBackground') as Phaser.GameObjects.Rectangle;
+            return timeText && hudBg ? timeText.x < hudBg.x : false;
+          })(),
+          coinCounterOnRight: (() => {
+            const coinText = this.children.list.find(child => child.name === 'coinText') as Phaser.GameObjects.Text;
+            const hudBg = this.children.list.find(child => child.name === 'hudBackground') as Phaser.GameObjects.Rectangle;
+            return coinText && hudBg ? coinText.x > hudBg.x : false;
+          })()
         }
       })
     };
@@ -247,6 +370,11 @@ export class GameScene extends Phaser.Scene {
 
 
   update(time: number, delta: number) {
+    // Stop all game updates when game is over
+    if (this.gameOver) {
+      return;
+    }
+
     // Handle timer countdown
     this.updateTimer(delta);
 
@@ -298,6 +426,9 @@ export class GameScene extends Phaser.Scene {
 
       // Check for coin collection at new position
       this.checkCoinCollection(newX, newY);
+
+      // Check for exit completion at new position
+      this.checkExitCompletion(newX, newY);
     }
     // If collision detected, don't move and don't update facing direction
   }
@@ -362,11 +493,20 @@ export class GameScene extends Phaser.Scene {
     // Increment score by 1
     this.gameState.score += 1;
 
+    // Play coin collection sound effect if SFX volume > 0
+    const settings = loadSettings();
+    if (settings.sfx_volume > 0) {
+      audioManager.playSFX('coin_sfx');
+    }
+
     // Remove coin from map immediately
     coinSprite.destroy();
 
     // Update score display
     this.updateScoreDisplay();
+
+    // Update coin counter display
+    this.updateCoinDisplay();
   }
 
   /**
@@ -395,6 +535,37 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
+   * Check if player position overlaps with the exit and trigger level completion
+   */
+  private checkExitCompletion(playerX: number, playerY: number): void {
+    const TILE_SIZE = 16;
+    const mazeOffsetX = (this.cameras.main.width - this.mazeData.width * TILE_SIZE) / 2;
+    const mazeOffsetY = (this.cameras.main.height - this.mazeData.height * TILE_SIZE) / 2 + 40; // +40 for UI space
+
+    // Calculate exit position in pixels
+    const exitPixelX = mazeOffsetX + this.mazeData.exit_position.x * TILE_SIZE + TILE_SIZE/2;
+    const exitPixelY = mazeOffsetY + this.mazeData.exit_position.y * TILE_SIZE + TILE_SIZE/2;
+
+    // Check if player overlaps with exit (simple bounding box check)
+    const playerHalfWidth = 6; // player is 12x12 pixels
+    const playerHalfHeight = 6;
+    const exitHalfWidth = 8; // exit is 16x16 pixels
+    const exitHalfHeight = 8;
+
+    const overlapX = Math.abs(playerX - exitPixelX) < (playerHalfWidth + exitHalfWidth);
+    const overlapY = Math.abs(playerY - exitPixelY) < (playerHalfHeight + exitHalfHeight);
+
+    if (overlapX && overlapY) {
+      // Player reached the exit - stop music, play win SFX and trigger level completion
+      audioManager.stopMusic();
+      audioManager.playSFX('win_sfx');
+      this.scene.start('LevelComplete', {
+        gameState: this.gameState
+      });
+    }
+  }
+
+  /**
    * Update the score display text
    */
   private updateScoreDisplay(): void {
@@ -405,6 +576,21 @@ export class GameScene extends Phaser.Scene {
 
     if (scoreText) {
       scoreText.setText(`Score: ${this.gameState.score}`);
+    }
+  }
+
+  /**
+   * Update the coin counter display text
+   */
+  private updateCoinDisplay(): void {
+    // Find and update the coin text object
+    const coinText = this.children.list.find(child =>
+      child.name === 'coinText'
+    ) as Phaser.GameObjects.Text;
+
+    if (coinText) {
+      const coinCount = this.gameState.coins_collected.length;
+      coinText.setText(`Coins: ${coinCount}`);
     }
   }
 
@@ -428,6 +614,19 @@ export class GameScene extends Phaser.Scene {
 
       // Update timer display
       this.updateTimerDisplay();
+
+      // Check if timer reached 0:00 - game over
+      if (this.gameState.time_remaining === 0) {
+        // Game ends immediately when timer reaches 0:00
+        this.gameOver = true;
+        // Stop music, play lose SFX before transitioning to game over scene
+        audioManager.stopMusic();
+        audioManager.playSFX('lose_sfx');
+        this.scene.start('GameOver', {
+          gameState: this.gameState
+        });
+        return; // Exit early to stop further updates
+      }
 
       // Reset accumulator
       this.timerAccumulator -= 1000;

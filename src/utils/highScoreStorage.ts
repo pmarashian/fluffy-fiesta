@@ -28,11 +28,41 @@ export function saveHighScore(score: number, level: number): void {
     // Add the new score to the list
     existingScores.push(highScore);
 
-    // Save the updated list
-    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify(existingScores));
+    // Sort by score descending and keep only top 10
+    const topScores = existingScores
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 10);
+
+    // Save only the top 10 scores
+    localStorage.setItem(HIGH_SCORES_KEY, JSON.stringify(topScores));
   } catch (error) {
     console.warn('Failed to save high score to localStorage:', error);
   }
+}
+
+/**
+ * Checks if a score qualifies as a new high score
+ * @param score The score to check
+ * @returns true if the score would make it into the top 10 high scores
+ */
+export function isNewHighScore(score: number): boolean {
+  const highScores = getHighScores();
+
+  // If no high scores exist, any score qualifies
+  if (highScores.length === 0) {
+    return true;
+  }
+
+  // If we have fewer than 10 high scores, check if this score is higher than the lowest
+  // (since we want to keep the best scores)
+  if (highScores.length < 10) {
+    const lowestHighScore = highScores[highScores.length - 1];
+    return score >= lowestHighScore.score;
+  }
+
+  // If we have exactly 10 high scores, check if this score beats the lowest one
+  const lowestHighScore = highScores[9]; // 0-indexed, so index 9 is the 10th item
+  return score > lowestHighScore.score;
 }
 
 /**

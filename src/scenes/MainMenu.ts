@@ -26,7 +26,9 @@ export class MainMenu extends Phaser.Scene {
         buttons: ['Start Game', 'High Scores', 'Settings', 'Quit']
       }),
       commands: {
-        clickStartGame: () => this.handleButtonClick('Start Game')
+        clickStartGame: () => this.handleButtonClick('Start Game'),
+        clickHighScores: () => this.handleButtonClick('High Scores'),
+        clickSettings: () => this.handleButtonClick('Settings')
       }
     };
 
@@ -99,12 +101,10 @@ export class MainMenu extends Phaser.Scene {
         });
         break;
       case 'High Scores':
-        // TODO: Implement high scores scene
-        console.log('High Scores clicked');
+        this.scene.start('HighScore');
         break;
       case 'Settings':
-        // TODO: Implement settings scene
-        console.log('Settings clicked');
+        this.scene.start('Settings');
         break;
       case 'Quit':
         // For web games, this might not be applicable, but we can show a message
