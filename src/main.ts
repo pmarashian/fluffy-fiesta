@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { MainMenu } from './scenes/MainMenu';
 import { GameScene } from './scenes/GameScene';
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -14,7 +15,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false
     }
   },
-  scene: [GameScene]
+  scene: [MainMenu, GameScene]
 };
 
 new Phaser.Game(config);
