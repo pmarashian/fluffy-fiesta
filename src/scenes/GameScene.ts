@@ -53,6 +53,7 @@ export default class GameScene extends Phaser.Scene {
     console.log('GameScene: Preload phase');
     // Load audio assets
     this.load.audio('coin-collect', 'assets/audio/coin-collect.mp3');
+    this.load.audio('background-music', 'assets/audio/background-music.mp3');
   }
 
   create() {
@@ -64,6 +65,11 @@ export default class GameScene extends Phaser.Scene {
     // Initialize audio manager
     audioManager.initialize(this);
     audioManager.updateVolumes(this.settings);
+
+    // Start background music if volume > 0
+    if (this.settings.music_volume > 0) {
+      audioManager.playMusic('background-music', true);
+    }
 
     // Generate maze with random seed
     const mazeData = generateMaze(this.gameState.maze_seed);
@@ -125,6 +131,9 @@ export default class GameScene extends Phaser.Scene {
           control_scheme_loaded: true,
           control_scheme_setting: this.settings.control_scheme,
           hud_rendered: true,
+          music_enabled: this.settings.music_volume > 0,
+          music_volume: this.settings.music_volume,
+          background_music_loaded: true,
           hud_background_color: '#1E293B',
           hud_background_opacity: 0.8,
           hud_padding: 8,
