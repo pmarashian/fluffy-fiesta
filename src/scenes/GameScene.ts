@@ -16,6 +16,7 @@ export class GameScene extends Phaser.Scene {
   private gameState?: GameState;
   private mazeData?: MazeData;
   private timerAccumulator: number = 0;
+  private gameOver: boolean = false;
 
   constructor() {
     super('GameScene');
@@ -353,8 +354,28 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /**
+   * Handles game over when timer reaches 0
+   */
+  private handleGameOver(): void {
+    if (!this.gameState) return;
+
+    console.log('Time\'s up! Game over. Final score:', this.gameState.score);
+
+    // Set game over flag to stop updates
+    this.gameOver = true;
+
+    // Transition to GameOverScene with final score
+    this.scene.start('GameOverScene', {
+      finalScore: this.gameState.score
+    });
+  }
+
   update(time: number, delta: number): void {
     if (!this.player || !this.wasdKeys) return;
+
+    // Stop updating if game is over
+    if (this.gameOver) return;
 
     // Update timer every second using delta accumulation
     this.updateTimer(delta);
@@ -405,6 +426,11 @@ export class GameScene extends Phaser.Scene {
         if (this.gameState.time_remaining > 0) {
           this.gameState.time_remaining -= 1;
           this.updateTimerDisplay();
+
+          // Check if timer reached 0
+          if (this.gameState.time_remaining === 0) {
+            this.handleGameOver();
+          }
         }
       }
     } catch (error) {

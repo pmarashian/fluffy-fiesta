@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { MainMenu } from './scenes/MainMenu';
 import { GameScene } from './scenes/GameScene';
 import { LevelCompleteScene } from './scenes/LevelCompleteScene';
+import { GameOverScene } from './scenes/GameOverScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -16,7 +17,7 @@ const config: Phaser.Types.Core.GameConfig = {
       debug: false
     }
   },
-  scene: [MainMenu, GameScene, LevelCompleteScene]
+  scene: [MainMenu, GameScene, LevelCompleteScene, GameOverScene]
 };
 
 new Phaser.Game(config);
