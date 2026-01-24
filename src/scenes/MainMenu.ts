@@ -1,5 +1,12 @@
 import Phaser from 'phaser';
 
+// Extend window interface for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
+
 export default class MainMenu extends Phaser.Scene {
   constructor() {
     super('MainMenu');
@@ -91,7 +98,15 @@ export default class MainMenu extends Phaser.Scene {
   handleButtonClick(buttonText: string) {
     switch (buttonText) {
       case 'Start Game':
-        this.scene.start('GameScene');
+        // Initialize new game with default state
+        const gameState = {
+          current_level: 1,
+          score: 0,
+          time_remaining: 60,
+          coins_collected: [],
+          maze_seed: Math.floor(Math.random() * 1000000)
+        };
+        this.scene.start('GameScene', gameState);
         break;
       case 'High Scores':
         // TODO: Implement high scores scene
