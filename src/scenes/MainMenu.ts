@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { GameState } from '../types/GameState';
+import { generateMaze } from '../utils/mazeGenerator';
 
 export class MainMenu extends Phaser.Scene {
   constructor() {
@@ -7,6 +9,13 @@ export class MainMenu extends Phaser.Scene {
 
   create(): void {
     console.log('MainMenu scene created');
+
+    // Add keyboard shortcut for testing (press SPACE to start game)
+    const spaceKey = this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE);
+    spaceKey?.on('down', () => {
+      console.log('SPACE key pressed - starting game');
+      this.handleButtonClick('Start Game');
+    });
 
     // Center coordinates
     const centerX = this.cameras.main.width / 2;
@@ -58,15 +67,43 @@ export class MainMenu extends Phaser.Scene {
 
       // Add click handlers
       buttonBg.on('pointerdown', () => {
+        console.log(`Button clicked: ${button.text}`);
         this.handleButtonClick(button.text);
       });
     });
   }
 
   private handleButtonClick(buttonText: string): void {
+    console.log(`Handling button click: ${buttonText}`);
     switch (buttonText) {
       case 'Start Game':
-        this.scene.start('GameScene');
+        console.log('Initializing game state...');
+        // Initialize new game state with defaults
+        const gameState: GameState = {
+          current_level: 1,
+          score: 0,
+          time_remaining: 60,
+          player_position: { x: 0, y: 0 }, // Will be set to maze start position
+          coins_collected: [],
+          maze_seed: Math.floor(Math.random() * 1000000) // Random seed for maze generation
+        };
+
+        console.log('Generating maze...');
+        // Generate maze with random seed
+        const mazeData = generateMaze(gameState.maze_seed);
+
+        // Set player position to maze start position
+        gameState.player_position = {
+          x: mazeData.start_position.x * 32, // Convert grid to pixel coordinates (32px tile size)
+          y: mazeData.start_position.y * 32
+        };
+
+        console.log('Starting GameScene with data:', { gameState, mazeData });
+        // Transition to GameScene with game state and maze data
+        this.scene.start('GameScene', {
+          gameState,
+          mazeData
+        });
         break;
       case 'High Scores':
         // TODO: Navigate to high scores scene

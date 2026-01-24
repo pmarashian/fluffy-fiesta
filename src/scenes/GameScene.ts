@@ -1,11 +1,22 @@
 import Phaser from 'phaser';
+import { GameState } from '../types/GameState';
+import { MazeData } from '../types/MazeData';
 
 export class GameScene extends Phaser.Scene {
   private player?: Phaser.Physics.Arcade.Sprite;
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private gameState?: GameState;
+  private mazeData?: MazeData;
 
   constructor() {
     super('GameScene');
+  }
+
+  init(data: { gameState: GameState; mazeData: MazeData }): void {
+    this.gameState = data.gameState;
+    this.mazeData = data.mazeData;
+    console.log('GameScene initialized with game state:', this.gameState);
+    console.log('Maze data:', this.mazeData);
   }
 
   preload(): void {
@@ -18,26 +29,92 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    // Add player sprite
-    this.player = this.physics.add.sprite(400, 300, 'player');
+    if (!this.gameState || !this.mazeData) {
+      console.error('GameScene: Missing game state or maze data');
+      return;
+    }
+
+    // Create maze visualization
+    this.createMaze();
+
+    // Add player sprite at start position
+    this.player = this.physics.add.sprite(
+      this.gameState.player_position.x,
+      this.gameState.player_position.y,
+      'player'
+    );
     this.player.setCollideWorldBounds(true);
 
     // Set up input
     this.cursors = this.input.keyboard?.createCursorKeys();
 
-    // Add some text to show the game is working
-    const text = this.add.text(400, 50, 'Pixel Game - Phaser + TypeScript + Vite', {
+    // Add game UI
+    const scoreText = this.add.text(16, 16, `Score: ${this.gameState.score}`, {
       fontSize: '24px',
       color: '#ffffff'
     });
-    text.setOrigin(0.5, 0.5);
 
-    // Add instructions
-    const instructions = this.add.text(400, 550, 'Use arrow keys to move the red square', {
-      fontSize: '16px',
+    const timeText = this.add.text(16, 48, `Time: ${this.gameState.time_remaining}`, {
+      fontSize: '24px',
       color: '#ffffff'
     });
-    instructions.setOrigin(0.5, 0.5);
+
+    const levelText = this.add.text(16, 80, `Level: ${this.gameState.current_level}`, {
+      fontSize: '24px',
+      color: '#ffffff'
+    });
+
+    // Store UI references for updates
+    this.data.set('scoreText', scoreText);
+    this.data.set('timeText', timeText);
+    this.data.set('levelText', levelText);
+  }
+
+  private createMaze(): void {
+    if (!this.mazeData) return;
+
+    const tileSize = 32;
+
+    // Create maze walls and floors
+    for (let y = 0; y < this.mazeData.height; y++) {
+      for (let x = 0; x < this.mazeData.width; x++) {
+        const tileType = this.mazeData.grid[y][x];
+        const color = tileType === 0 ? 0x444444 : 0x666666; // Dark gray for floor, lighter for walls
+
+        const rect = this.add.rectangle(
+          x * tileSize + tileSize / 2,
+          y * tileSize + tileSize / 2,
+          tileSize,
+          tileSize,
+          color
+        );
+
+        // Add physics body for walls
+        if (tileType === 1) { // Wall
+          this.physics.add.existing(rect, true); // true = static body
+        }
+      }
+    }
+
+    // Add coin sprites
+    this.mazeData.coin_positions.forEach(coin => {
+      const coinSprite = this.add.circle(
+        coin.x * tileSize + tileSize / 2,
+        coin.y * tileSize + tileSize / 2,
+        8,
+        0xffff00 // Yellow coins
+      );
+      this.physics.add.existing(coinSprite, true); // true = static body
+    });
+
+    // Mark exit position (make it green)
+    const exitRect = this.add.rectangle(
+      this.mazeData.exit_position.x * tileSize + tileSize / 2,
+      this.mazeData.exit_position.y * tileSize + tileSize / 2,
+      tileSize,
+      tileSize,
+      0x00ff00 // Green exit
+    );
   }
 
   update(): void {
