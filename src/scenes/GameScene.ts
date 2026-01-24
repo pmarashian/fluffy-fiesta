@@ -73,13 +73,25 @@ export class GameScene extends Phaser.Scene {
   private createMaze(): void {
     if (!this.mazeData) return;
 
-    const tileSize = 32;
+    const tileSize = 16;
 
     // Create maze walls and floors
     for (let y = 0; y < this.mazeData.height; y++) {
       for (let x = 0; x < this.mazeData.width; x++) {
         const tileType = this.mazeData.grid[y][x];
-        const color = tileType === 0 ? 0x444444 : 0x666666; // Dark gray for floor, lighter for walls
+
+        // Check if this is the start position
+        const isStartPosition = x === this.mazeData.start_position.x && y === this.mazeData.start_position.y;
+
+        // Determine color based on tile type and start position
+        let color;
+        if (tileType === 1) {
+          color = 0x666666; // Wall - lighter gray
+        } else if (isStartPosition) {
+          color = 0x0088ff; // Start position - blue
+        } else {
+          color = 0x444444; // Floor - dark gray
+        }
 
         const rect = this.add.rectangle(
           x * tileSize + tileSize / 2,
@@ -89,7 +101,7 @@ export class GameScene extends Phaser.Scene {
           color
         );
 
-        // Add physics body for walls
+        // Add physics body for walls (not for start position even if it's a floor tile)
         if (tileType === 1) { // Wall
           this.physics.add.existing(rect, true); // true = static body
         }

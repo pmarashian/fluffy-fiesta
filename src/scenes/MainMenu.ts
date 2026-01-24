@@ -94,8 +94,8 @@ export class MainMenu extends Phaser.Scene {
 
         // Set player position to maze start position
         gameState.player_position = {
-          x: mazeData.start_position.x * 32, // Convert grid to pixel coordinates (32px tile size)
-          y: mazeData.start_position.y * 32
+          x: mazeData.start_position.x * 16, // Convert grid to pixel coordinates (16px tile size)
+          y: mazeData.start_position.y * 16
         };
 
         console.log('Starting GameScene with data:', { gameState, mazeData });
