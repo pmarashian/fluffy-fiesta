@@ -168,6 +168,57 @@ function isMazeSolvable(grid: number[][], startX: number, startY: number, exitX:
 }
 
 /**
+ * Place coins randomly on floor tiles in the maze
+ * @param mazeData The maze data to update with coin positions
+ * @param count Number of coins to place (will be clamped to available floor tiles)
+ */
+export function placeCoins(mazeData: MazeData, count: number): void {
+  const floorCells: number[][] = [];
+
+  // Collect all floor cells
+  for (let y = 0; y < mazeData.grid.length; y++) {
+    for (let x = 0; x < mazeData.grid[y].length; x++) {
+      if (mazeData.grid[y][x] === 1) {
+        floorCells.push([x, y]);
+      }
+    }
+  }
+
+  // Filter available cells (exclude start and exit positions/areas)
+  const availableCells = floorCells.filter(([x, y]) =>
+    !(x === mazeData.start_position.x && y === mazeData.start_position.y) && // Avoid start position
+    !(x === mazeData.exit_position.x && y === mazeData.exit_position.y) && // Avoid exit position
+    !(x >= mazeData.exit_position.x - 2 && y >= mazeData.exit_position.y - 2) // Avoid exit area
+  );
+
+  // Determine actual number of coins to place
+  let actualCount = count;
+  if (availableCells.length < count) {
+    actualCount = Math.max(5, availableCells.length); // Minimum 5 coins or all available
+    if (availableCells.length < count) {
+      console.info('Coin placement limited by available tiles.');
+    }
+  }
+
+  // Shuffle available cells using Fisher-Yates shuffle
+  for (let i = availableCells.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [availableCells[i], availableCells[j]] = [availableCells[j], availableCells[i]];
+  }
+
+  // Create coin positions
+  mazeData.coin_positions = [];
+  for (let i = 0; i < actualCount; i++) {
+    const [x, y] = availableCells[i];
+    mazeData.coin_positions.push({
+      x,
+      y,
+      id: `coin_${i}`
+    });
+  }
+}
+
+/**
  * Generate random coin positions on floor tiles
  */
 function generateCoinPositions(
