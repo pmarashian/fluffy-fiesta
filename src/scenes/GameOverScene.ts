@@ -1,4 +1,7 @@
 import Phaser from 'phaser';
+import { audioManager } from '../utils/audioManager';
+import { loadSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
 
 // Extend window interface for test seam
 declare global {
@@ -9,6 +12,7 @@ declare global {
 
 export default class GameOverScene extends Phaser.Scene {
   private gameState!: any;
+  private settings!: Settings;
   private titleText!: Phaser.GameObjects.Text;
   private messageText!: Phaser.GameObjects.Text;
   private playAgainButton!: Phaser.GameObjects.Text;
@@ -28,10 +32,19 @@ export default class GameOverScene extends Phaser.Scene {
 
   preload() {
     console.log('GameOverScene: Preload phase');
+    // Load lose sound effect
+    this.load.audio('level-lose', 'assets/audio/level-lose.mp3');
   }
 
   create() {
     console.log('GameOverScene: Create phase');
+
+    // Load settings
+    this.settings = loadSettings();
+
+    // Initialize audio manager
+    audioManager.initialize(this);
+    audioManager.updateVolumes(this.settings);
 
     const { width, height } = this.cameras.main;
     const centerX = width / 2;
@@ -110,6 +123,9 @@ export default class GameOverScene extends Phaser.Scene {
       this.handleMainMenu();
     });
 
+    // Play lose sound effect (respects sfx_volume setting)
+    audioManager.playSFX('level-lose');
+
     // Setup test seam for browser verification
     if (typeof window !== 'undefined') {
       window.__TEST__ = {
@@ -132,7 +148,9 @@ export default class GameOverScene extends Phaser.Scene {
           main_menu_button_text: this.mainMenuButton.text,
           main_menu_button_color: this.mainMenuButton.style.color,
           main_menu_button_position: { x: this.mainMenuButton.x, y: this.mainMenuButton.y },
-          background_overlay_exists: true
+          background_overlay_exists: true,
+          lose_sfx_enabled: true,
+          sfx_volume: this.settings.sfx_volume
         }),
         commands: {
           clickPlayAgain: () => this.handlePlayAgain(),

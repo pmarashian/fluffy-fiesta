@@ -83,6 +83,8 @@ class AudioManager {
       }
     }
 
+    console.log(`AudioManager: Playing SFX '${key}' at volume ${this.sfxVolume}`);
+
     // Play sound effect
     this.scene.sound.play(key, {
       volume: this.sfxVolume
