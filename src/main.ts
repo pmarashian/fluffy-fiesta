@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import MainMenu from './scenes/MainMenu';
 import GameScene from './scenes/GameScene';
 import LevelCompleteScene from './scenes/LevelCompleteScene';
+import GameOverScene from './scenes/GameOverScene';
 
 // Phaser Game Configuration
 const config: Phaser.Types.Core.GameConfig = {
@@ -10,7 +11,7 @@ const config: Phaser.Types.Core.GameConfig = {
   width: 800,
   height: 600,
   backgroundColor: '#2c3e50',
-  scene: [MainMenu, GameScene, LevelCompleteScene],
+  scene: [MainMenu, GameScene, LevelCompleteScene, GameOverScene],
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH

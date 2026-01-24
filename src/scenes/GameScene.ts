@@ -27,6 +27,7 @@ export default class GameScene extends Phaser.Scene {
   };
   private readonly TILE_SIZE = 16;
   private readonly PLAYER_SPEED = 100; // pixels per second
+  private gameOver: boolean = false;
 
   constructor() {
     super('GameScene');
@@ -120,7 +121,8 @@ export default class GameScene extends Phaser.Scene {
             width: 300,
             height: 24 + 16 // text height + padding * 2
           },
-          mazeData: this.mazeData
+          mazeData: this.mazeData,
+          game_over: this.gameOver
         }),
         commands: {
           // Add commands as needed for testing
@@ -387,11 +389,16 @@ export default class GameScene extends Phaser.Scene {
     // Check for game over condition
     if (this.gameState.time_remaining <= 0) {
       console.log('Time up! Game over.');
-      // TODO: Handle game over
+      this.handleGameOver();
     }
   }
 
   update(time: number, delta: number) {
+    // Stop updating game state when game is over
+    if (this.gameOver) {
+      return;
+    }
+
     // Handle player movement
     this.handlePlayerMovement(delta);
 
@@ -514,6 +521,28 @@ export default class GameScene extends Phaser.Scene {
         console.log(`Coin ${coinData.id} collected! Score: ${this.gameState.score}`);
       }
     }
+  }
+
+  /**
+   * Handles game over condition when timer reaches 0
+   */
+  private handleGameOver(): void {
+    this.gameOver = true;
+
+    // Stop the timer
+    this.time.removeAllEvents();
+
+    // Transition to game over scene with current game state
+    this.scene.start('GameOverScene', {
+      gameState: {
+        score: this.gameState.score,
+        current_level: this.gameState.current_level,
+        time_remaining: this.gameState.time_remaining,
+        coins_collected: this.gameState.coins_collected,
+        maze_seed: this.gameState.maze_seed,
+        player_position: this.gameState.player_position
+      }
+    });
   }
 
   /**
