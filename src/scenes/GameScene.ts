@@ -330,6 +330,13 @@ export class GameScene extends Phaser.Scene {
       if (timeText) {
         const formattedTime = this.formatTime(this.gameState.time_remaining);
         timeText.setText(`Time: ${formattedTime}`);
+
+        // Change color to red when time is running out (< 10 seconds)
+        if (this.gameState.time_remaining < 10) {
+          timeText.setColor('#EF4444');
+        } else {
+          timeText.setColor('#ffffff');
+        }
       }
     } catch (error) {
       console.error('Timer display update failed:', error);
