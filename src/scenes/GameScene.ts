@@ -4,6 +4,7 @@ import { MazeData } from '../types/MazeData';
 
 export class GameScene extends Phaser.Scene {
   private player?: Phaser.Physics.Arcade.Sprite;
+  private walls?: Phaser.Physics.Arcade.StaticGroup;
   private wasdKeys?: {
     W: Phaser.Input.Keyboard.Key;
     A: Phaser.Input.Keyboard.Key;
@@ -50,6 +51,11 @@ export class GameScene extends Phaser.Scene {
     );
     this.player.setCollideWorldBounds(true);
 
+    // Add collision between player and walls
+    if (this.walls) {
+      this.physics.add.collider(this.player, this.walls);
+    }
+
     // Set up WASD input
     if (this.input.keyboard) {
       this.wasdKeys = {
@@ -58,6 +64,14 @@ export class GameScene extends Phaser.Scene {
         S: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S),
         D: this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D)
       };
+
+      // Handle unknown input keys
+      this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+        const validKeys = ['W', 'A', 'S', 'D', 'w', 'a', 's', 'd'];
+        if (!validKeys.includes(event.key)) {
+          console.warn(`Unknown input key: ${event.key}`);
+        }
+      });
     }
 
     // Add game UI
@@ -87,6 +101,9 @@ export class GameScene extends Phaser.Scene {
 
     const tileSize = 16;
 
+    // Create walls physics group
+    this.walls = this.physics.add.staticGroup();
+
     // Create maze walls and floors
     for (let y = 0; y < this.mazeData.height; y++) {
       for (let x = 0; x < this.mazeData.width; x++) {
@@ -115,7 +132,7 @@ export class GameScene extends Phaser.Scene {
 
         // Add physics body for walls (not for start position even if it's a floor tile)
         if (tileType === 1) { // Wall
-          this.physics.add.existing(rect, true); // true = static body
+          this.walls.add(rect);
         }
       }
     }
