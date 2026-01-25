@@ -19,6 +19,8 @@ export class GameScene extends Phaser.Scene {
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
   private coinSound: Phaser.Sound.BaseSound | null = null;
+  private winSound: Phaser.Sound.BaseSound | null = null;
+  private loseSound: Phaser.Sound.BaseSound | null = null;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -28,6 +30,8 @@ export class GameScene extends Phaser.Scene {
     // Load assets
     // this.load.image('key', 'path/to/image.png');
     this.load.audio('coinCollect', 'assets/audio/sfx_A_ple_20260125_175645.mp3');
+    this.load.audio('levelWin', 'assets/audio/levelWin.mp3');
+    this.load.audio('levelLose', 'assets/audio/levelLose.mp3');
   }
 
   create(data?: any) {
@@ -54,6 +58,8 @@ export class GameScene extends Phaser.Scene {
 
     // Initialize audio
     this.coinSound = this.sound.add('coinCollect');
+    this.winSound = this.sound.add('levelWin');
+    this.loseSound = this.sound.add('levelLose');
 
     // Initialize scene elements
     this.createBackground();
@@ -287,6 +293,13 @@ export class GameScene extends Phaser.Scene {
       this.timerEvent = null;
     }
 
+    // Play win sound effect (only if sfx_volume > 0)
+    if (this.winSound && this.settings.sfx_volume > 0) {
+      this.winSound.play({
+        volume: this.settings.sfx_volume
+      });
+    }
+
     // Check if this is a new high score
     const existingHighScores = getHighScores();
     const isNewHighScore = existingHighScores.length === 0 ||
@@ -308,6 +321,13 @@ export class GameScene extends Phaser.Scene {
     if (this.timerEvent) {
       this.timerEvent.destroy();
       this.timerEvent = null;
+    }
+
+    // Play lose sound effect (only if sfx_volume > 0)
+    if (this.loseSound && this.settings.sfx_volume > 0) {
+      this.loseSound.play({
+        volume: this.settings.sfx_volume
+      });
     }
 
     // Disable input to stop game state updates
@@ -844,6 +864,26 @@ export class GameScene extends Phaser.Scene {
           return false;
         },
 
+        playWinSound: () => {
+          if (this.winSound && this.settings.sfx_volume > 0) {
+            this.winSound.play({
+              volume: this.settings.sfx_volume
+            });
+            return true;
+          }
+          return false;
+        },
+
+        playLoseSound: () => {
+          if (this.loseSound && this.settings.sfx_volume > 0) {
+            this.loseSound.play({
+              volume: this.settings.sfx_volume
+            });
+            return true;
+          }
+          return false;
+        },
+
         getSfxVolume: () => {
           return this.settings.sfx_volume;
         },
@@ -856,12 +896,38 @@ export class GameScene extends Phaser.Scene {
           return this.coinSound !== null;
         },
 
+        isWinSoundLoaded: () => {
+          return this.winSound !== null;
+        },
+
+        isLoseSoundLoaded: () => {
+          return this.loseSound !== null;
+        },
+
         getCoinSoundState: () => {
           if (!this.coinSound) return null;
           return {
             isPlaying: this.coinSound.isPlaying,
             volume: (this.coinSound as any).volume,
             key: this.coinSound.key
+          };
+        },
+
+        getWinSoundState: () => {
+          if (!this.winSound) return null;
+          return {
+            isPlaying: this.winSound.isPlaying,
+            volume: (this.winSound as any).volume,
+            key: this.winSound.key
+          };
+        },
+
+        getLoseSoundState: () => {
+          if (!this.loseSound) return null;
+          return {
+            isPlaying: this.loseSound.isPlaying,
+            volume: (this.loseSound as any).volume,
+            key: this.loseSound.key
           };
         },
 
