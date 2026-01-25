@@ -9,6 +9,7 @@ export class GameScene extends Phaser.Scene {
   private mazeData: MazeData;
   private TILE_SIZE = 16;
   private player: Phaser.GameObjects.Rectangle;
+  private coins: Phaser.GameObjects.Rectangle[] = [];
 
   constructor() {
     super({ key: 'GameScene' });
@@ -105,6 +106,44 @@ export class GameScene extends Phaser.Scene {
     const startPixelY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE;
     graphics.fillStyle(0x0EA5A4); // Teal color for start position
     graphics.fillRect(startPixelX, startPixelY, this.TILE_SIZE, this.TILE_SIZE);
+
+    // Render coins on floor tiles
+    this.renderCoins();
+  }
+
+  private renderCoins() {
+    // Calculate maze offset to center it on screen
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Clear any existing coins
+    this.coins.forEach(coin => coin.destroy());
+    this.coins = [];
+
+    // Render each coin
+    for (const coinPosition of this.mazeData.coin_positions) {
+      const { x: gridX, y: gridY, id } = coinPosition;
+
+      // Only render coins on floor tiles (value 1), and not on start or exit positions
+      if (this.mazeData.grid[gridY][gridX] === 1 &&
+          !(gridX === this.mazeData.start_position.x && gridY === this.mazeData.start_position.y) &&
+          !(gridX === this.mazeData.exit_position.x && gridY === this.mazeData.exit_position.y)) {
+
+        // Center the coin in the tile
+        const coinX = offsetX + gridX * this.TILE_SIZE + this.TILE_SIZE / 2;
+        const coinY = offsetY + gridY * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+        // Create 16x16 coin sprite (using rectangle for now)
+        const coin = this.add.rectangle(coinX, coinY, 16, 16, 0xF59E0B); // Yellow color for coins
+        coin.setData('coinId', id);
+        coin.setData('gridX', gridX);
+        coin.setData('gridY', gridY);
+
+        this.coins.push(coin);
+      }
+    }
   }
 
   private createPlayer() {
@@ -134,6 +173,25 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+
+    // Handle unknown input keys with warning
+    this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+      const validKeys = [
+        Phaser.Input.Keyboard.KeyCodes.W,
+        Phaser.Input.Keyboard.KeyCodes.A,
+        Phaser.Input.Keyboard.KeyCodes.S,
+        Phaser.Input.Keyboard.KeyCodes.D,
+        Phaser.Input.Keyboard.KeyCodes.UP,
+        Phaser.Input.Keyboard.KeyCodes.DOWN,
+        Phaser.Input.Keyboard.KeyCodes.LEFT,
+        Phaser.Input.Keyboard.KeyCodes.RIGHT
+      ];
+
+      // Check if the pressed key is not one of the valid movement keys
+      if (!validKeys.includes(event.keyCode)) {
+        console.warn(`Unknown input key: ${event.key}`);
+      }
+    });
   }
 
   private handlePlayerMovement(delta: number) {
@@ -190,17 +248,37 @@ export class GameScene extends Phaser.Scene {
     const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
     const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
 
-    // Convert pixel position to grid coordinates
-    const gridX = Math.floor((x - offsetX) / this.TILE_SIZE);
-    const gridY = Math.floor((y - offsetY) / this.TILE_SIZE);
+    // Player bounds: 12x12 pixels, so half-size is 6
+    const playerHalfWidth = 6;
+    const playerHalfHeight = 6;
 
-    // Check bounds
-    if (gridX < 0 || gridX >= this.mazeData.width || gridY < 0 || gridY >= this.mazeData.height) {
-      return false;
+    // Check all four corners of the player's bounding box
+    const corners = [
+      { x: x - playerHalfWidth, y: y - playerHalfHeight }, // Top-left
+      { x: x + playerHalfWidth, y: y - playerHalfHeight }, // Top-right
+      { x: x - playerHalfWidth, y: y + playerHalfHeight }, // Bottom-left
+      { x: x + playerHalfWidth, y: y + playerHalfHeight }  // Bottom-right
+    ];
+
+    // Check each corner
+    for (const corner of corners) {
+      // Convert pixel position to grid coordinates
+      const gridX = Math.floor((corner.x - offsetX) / this.TILE_SIZE);
+      const gridY = Math.floor((corner.y - offsetY) / this.TILE_SIZE);
+
+      // Check bounds
+      if (gridX < 0 || gridX >= this.mazeData.width || gridY < 0 || gridY >= this.mazeData.height) {
+        return false;
+      }
+
+      // Check if the tile is a wall (0) - if any corner is in a wall, position is invalid
+      if (this.mazeData.grid[gridY][gridX] === 0) {
+        return false;
+      }
     }
 
-    // Check if the tile is a wall (0) or floor (1)
-    return this.mazeData.grid[gridY][gridX] === 1;
+    // All corners are in valid floor tiles
+    return true;
   }
 
   private createHUD() {
@@ -286,6 +364,23 @@ export class GameScene extends Phaser.Scene {
             this.player.x = x;
             this.player.y = y;
             this.gameState.player_position = { x, y };
+          }
+        },
+        // Coin-related commands
+        getCoinCount: () => this.coins.length,
+        getCoinPositions: () => this.coins.map(coin => ({
+          x: coin.getData('gridX'),
+          y: coin.getData('gridY'),
+          id: coin.getData('coinId')
+        })),
+        collectCoin: (id: string) => {
+          const coinIndex = this.coins.findIndex(coin => coin.getData('coinId') === id);
+          if (coinIndex !== -1) {
+            this.coins[coinIndex].destroy();
+            this.coins.splice(coinIndex, 1);
+            this.gameState.coins_collected.push(id);
+            this.gameState.score += 10; // Add points for collecting coin
+            console.log(`Coin ${id} collected! Score: ${this.gameState.score}`);
           }
         }
       }
