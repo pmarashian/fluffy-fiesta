@@ -21,6 +21,7 @@ export class GameScene extends Phaser.Scene {
   private coinSound: Phaser.Sound.BaseSound | null = null;
   private winSound: Phaser.Sound.BaseSound | null = null;
   private loseSound: Phaser.Sound.BaseSound | null = null;
+  private backgroundMusic: Phaser.Sound.BaseSound | null = null;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -32,6 +33,7 @@ export class GameScene extends Phaser.Scene {
     this.load.audio('coinCollect', 'assets/audio/sfx_A_ple_20260125_175645.mp3');
     this.load.audio('levelWin', 'assets/audio/levelWin.mp3');
     this.load.audio('levelLose', 'assets/audio/levelLose.mp3');
+    this.load.audio('backgroundMusic', 'assets/audio/backgroundMusic.mp3');
   }
 
   create(data?: any) {
@@ -60,6 +62,17 @@ export class GameScene extends Phaser.Scene {
     this.coinSound = this.sound.add('coinCollect');
     this.winSound = this.sound.add('levelWin');
     this.loseSound = this.sound.add('levelLose');
+
+    // Initialize background music
+    this.backgroundMusic = this.sound.add('backgroundMusic', {
+      loop: true,
+      volume: this.settings.music_volume
+    });
+
+    // Start background music if volume > 0
+    if (this.settings.music_volume > 0) {
+      this.backgroundMusic.play();
+    }
 
     // Initialize scene elements
     this.createBackground();
@@ -936,6 +949,52 @@ export class GameScene extends Phaser.Scene {
           const testCoinId = coinId || 'test-coin-0';
           this.collectCoin(testCoinId);
           return true;
+        },
+
+        // Background music test commands
+        playBackgroundMusic: () => {
+          if (this.backgroundMusic && this.settings.music_volume > 0) {
+            this.backgroundMusic.play();
+            return true;
+          }
+          return false;
+        },
+
+        stopBackgroundMusic: () => {
+          if (this.backgroundMusic) {
+            this.backgroundMusic.stop();
+            return true;
+          }
+          return false;
+        },
+
+        getMusicVolume: () => {
+          return this.settings.music_volume;
+        },
+
+        setMusicVolume: (volume: number) => {
+          this.settings.music_volume = Math.max(0, Math.min(1, volume));
+          if (this.backgroundMusic) {
+            (this.backgroundMusic as any).volume = this.settings.music_volume;
+          }
+        },
+
+        isBackgroundMusicLoaded: () => {
+          return this.backgroundMusic !== null;
+        },
+
+        isBackgroundMusicPlaying: () => {
+          return this.backgroundMusic?.isPlaying || false;
+        },
+
+        getBackgroundMusicState: () => {
+          if (!this.backgroundMusic) return null;
+          return {
+            isPlaying: this.backgroundMusic.isPlaying,
+            volume: (this.backgroundMusic as any).volume,
+            key: this.backgroundMusic.key,
+            loop: (this.backgroundMusic as any).loop
+          };
         }
       }
     };
