@@ -200,6 +200,9 @@ export class GameScene extends Phaser.Scene {
       this.gameState.player_position.x = newGridX;
       this.gameState.player_position.y = newGridY;
 
+      // Check for coin collection at new position
+      this.checkCoinCollection(newGridX, newGridY);
+
       // Face direction of movement (simple color change for now)
       this.updatePlayerDirection(moveX, moveY);
     }
@@ -213,6 +216,66 @@ export class GameScene extends Phaser.Scene {
 
     // Check if tile is a wall (1 = wall, 0 = floor)
     return mazeData.grid[gridY][gridX] === 0;
+  }
+
+  private checkCoinCollection(gridX: number, gridY: number): void {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.coin_positions) return;
+
+    // Find coin at this position
+    const coin = mazeData.coin_positions.find(coin => coin.x === gridX && coin.y === gridY);
+    if (coin) {
+      this.collectCoin(coin.id);
+    }
+  }
+
+  private collectCoin(coinId: string): void {
+    // Check if coin has already been collected
+    if (this.gameState.coins_collected.includes(coinId)) {
+      console.warn(`Coin ${coinId} already collected.`);
+      return;
+    }
+
+    // Add coin to collected array
+    this.gameState.coins_collected.push(coinId);
+
+    // Increment score
+    this.gameState.score += 1;
+
+    // Remove coin from visual display
+    this.removeCoinFromDisplay(coinId);
+
+    // Update UI to reflect new score
+    this.updateScoreDisplay();
+  }
+
+  private removeCoinFromDisplay(coinId: string): void {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.coin_positions) return;
+
+    // Find the coin position
+    const coinPosition = mazeData.coin_positions.find(coin => coin.id === coinId);
+    if (!coinPosition) return;
+
+    const TILE_SIZE = 16;
+    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
+    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+
+    // Calculate pixel position
+    const pixelX = offsetX + coinPosition.x * TILE_SIZE + TILE_SIZE / 2;
+    const pixelY = offsetY + coinPosition.y * TILE_SIZE + TILE_SIZE / 2;
+
+    // Find and remove the coin sprite
+    const coinSprite = this.children.getAll().find(child =>
+      child instanceof Phaser.GameObjects.Rectangle &&
+      child.x === pixelX &&
+      child.y === pixelY &&
+      (child as Phaser.GameObjects.Rectangle).fillColor === 0xf1c40f // gold color
+    ) as Phaser.GameObjects.Rectangle;
+
+    if (coinSprite) {
+      coinSprite.destroy();
+    }
   }
 
   private updatePlayerDirection(moveX: number, moveY: number) {
@@ -350,6 +413,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private updateScoreDisplay() {
+    // Find and update score text
+    const scoreText = this.children.getAll().find(child =>
+      child instanceof Phaser.GameObjects.Text &&
+      (child as Phaser.GameObjects.Text).text.startsWith('Score:')
+    ) as Phaser.GameObjects.Text;
+
+    if (scoreText) {
+      scoreText.setText(`Score: ${this.gameState.score}`);
+    }
+  }
+
   private setupTestSeam() {
     const mazeData = (this.gameState as any).mazeData;
 
@@ -385,6 +460,17 @@ export class GameScene extends Phaser.Scene {
         getCoinCount: () => mazeData?.coin_positions?.length || 0,
         isCoinAt: (gridX: number, gridY: number) => {
           return mazeData?.coin_positions?.some(coin => coin.x === gridX && coin.y === gridY) || false;
+        },
+        collectCoinAt: (gridX: number, gridY: number) => {
+          const coin = mazeData?.coin_positions?.find(coin => coin.x === gridX && coin.y === gridY);
+          if (coin) {
+            this.collectCoin(coin.id);
+            return true;
+          }
+          return false;
+        },
+        hasCoinBeenCollected: (coinId: string) => {
+          return this.gameState.coins_collected.includes(coinId);
         },
         // Player-specific commands
         getPlayerPosition: () => this.gameState.player_position,
