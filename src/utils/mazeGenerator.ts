@@ -3,7 +3,7 @@ import { MazeData } from '../types/MazeData';
 export function generateMaze(seed?: number): MazeData {
   // Set seed if provided for reproducible mazes
   if (seed !== undefined) {
-    Phaser.Math.RND.sow([seed]);
+    Phaser.Math.RND.sow([seed.toString()]);
   }
 
   const WIDTH = 21;
@@ -127,6 +127,54 @@ function validateSolvablePath(grid: number[][], start: { x: number; y: number },
   }
 
   return floodFill(start.x, start.y);
+}
+
+export function placeCoins(mazeData: MazeData, count: number): void {
+  // Clamp count to 5-10 range
+  const clampedCount = Math.max(5, Math.min(10, count));
+
+  const { grid, start_position, exit_position } = mazeData;
+  const width = grid[0].length;
+  const height = grid.length;
+  const floorPositions: { x: number; y: number }[] = [];
+
+  // Collect all floor positions excluding start and exit
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (grid[y][x] === 0) { // Floor tile
+        // Exclude start and exit positions
+        if ((x === start_position.x && y === start_position.y) ||
+            (x === exit_position.x && y === exit_position.y)) {
+          continue;
+        }
+        floorPositions.push({ x, y });
+      }
+    }
+  }
+
+  // Shuffle floor positions for random selection
+  Phaser.Utils.Array.Shuffle(floorPositions);
+
+  const coins: { x: number; y: number; id: string }[] = [];
+  const maxCoins = Math.min(clampedCount, floorPositions.length);
+
+  // Place coins on available floor positions
+  for (let i = 0; i < maxCoins; i++) {
+    const pos = floorPositions[i];
+    coins.push({
+      x: pos.x,
+      y: pos.y,
+      id: `coin_${i}`
+    });
+  }
+
+  // Handle case where we couldn't place the requested number of coins
+  if (maxCoins < clampedCount) {
+    console.info('Coin placement limited by available tiles.');
+  }
+
+  // Update maze data with new coin positions
+  mazeData.coin_positions = coins;
 }
 
 // Generate random coin positions on floor tiles
