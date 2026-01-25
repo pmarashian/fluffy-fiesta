@@ -1,17 +1,26 @@
 import Phaser from 'phaser';
 import { GameState } from '../types/GameState';
 import { generateMaze, MazeData } from '../utils/mazeGenerator';
+import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
+
+// Extend Window interface for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
 
 export class GameScene extends Phaser.Scene {
-  private gameState: GameState;
+  private gameState!: GameState;
   private timer: Phaser.Time.TimerEvent | null = null;
   private mazeSeed: number;
-  private mazeData: MazeData;
+  private mazeData!: MazeData;
   private TILE_SIZE = 16;
-  private player: Phaser.GameObjects.Rectangle;
+  private player!: Phaser.GameObjects.Rectangle;
   private coins: Phaser.GameObjects.Rectangle[] = [];
-  private timerText: Phaser.GameObjects.Text;
-  private coinCounterText: Phaser.GameObjects.Text;
+  private timerText!: Phaser.GameObjects.Text;
+  private coinCounterText!: Phaser.GameObjects.Text;
+  private isGameOver: boolean = false;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -61,6 +70,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number) {
+    // Stop all game updates if game is over
+    if (this.isGameOver) {
+      return;
+    }
+
     // Handle player movement
     this.handlePlayerMovement(delta);
 
@@ -104,6 +118,12 @@ export class GameScene extends Phaser.Scene {
     const startPixelY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE;
     graphics.fillStyle(0x0EA5A4); // Teal color for start position
     graphics.fillRect(startPixelX, startPixelY, this.TILE_SIZE, this.TILE_SIZE);
+
+    // Mark exit position with a different color
+    const exitPixelX = offsetX + this.mazeData.exit_position.x * this.TILE_SIZE;
+    const exitPixelY = offsetY + this.mazeData.exit_position.y * this.TILE_SIZE;
+    graphics.fillStyle(0x16A34A); // Green color for exit position
+    graphics.fillRect(exitPixelX, exitPixelY, this.TILE_SIZE, this.TILE_SIZE);
 
     // Render coins on floor tiles
     this.renderCoins();
@@ -164,16 +184,16 @@ export class GameScene extends Phaser.Scene {
 
   private setupInput() {
     // Create cursor keys for arrow key movement
-    this.input.keyboard.createCursorKeys();
+    this.input.keyboard!.createCursorKeys();
 
     // Create WASD keys for alternative movement
-    this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
-    this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
-    this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
-    this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+    this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
 
     // Handle unknown input keys with warning
-    this.input.keyboard.on('keydown', (event: KeyboardEvent) => {
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const validKeys = [
         Phaser.Input.Keyboard.KeyCodes.W,
         Phaser.Input.Keyboard.KeyCodes.A,
@@ -193,11 +213,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handlePlayerMovement(delta: number) {
-    const cursors = this.input.keyboard.createCursorKeys();
-    const wKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
-    const aKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
-    const sKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
-    const dKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    const cursors = this.input.keyboard!.createCursorKeys();
+    const wKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    const aKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+    const sKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    const dKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
 
     // Movement speed: 100 pixels per second
     const speed = 100;
@@ -239,6 +259,9 @@ export class GameScene extends Phaser.Scene {
 
       // Check for coin collection after movement
       this.checkCoinCollection();
+
+      // Check for exit tile collision after movement
+      this.checkExitCollision();
     }
   }
 
@@ -325,6 +348,23 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private checkExitCollision() {
+    // Calculate maze offset to center it on screen
+    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+    // Get player's current grid position
+    const gridX = Math.floor((this.player.x - offsetX) / this.TILE_SIZE);
+    const gridY = Math.floor((this.player.y - offsetY) / this.TILE_SIZE);
+
+    // Check if player is on the exit tile
+    if (gridX === this.mazeData.exit_position.x && gridY === this.mazeData.exit_position.y) {
+      this.completeLevel();
+    }
+  }
+
   private collectCoin(coinId: string) {
     // Find the coin in the array
     const coinIndex = this.coins.findIndex(coin => coin.getData('coinId') === coinId);
@@ -343,6 +383,58 @@ export class GameScene extends Phaser.Scene {
 
       console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}`);
     }
+  }
+
+  private completeLevel() {
+    console.log('Level completed! Score:', this.gameState.score);
+
+    // Check if this is a new high score
+    this.checkAndSaveHighScore();
+
+    // Stop the timer
+    if (this.timer) {
+      this.timer.destroy();
+      this.timer = null;
+    }
+
+    // Create level complete overlay
+    this.createLevelCompleteScreen();
+  }
+
+  private checkAndSaveHighScore() {
+    try {
+      // Get current high scores
+      const highScores = getHighScores();
+
+      // Check if current score qualifies as a high score
+      const isNewHighScore = highScores.length < 10 ||
+        this.gameState.score > (highScores[highScores.length - 1]?.score || 0);
+
+      if (isNewHighScore) {
+        console.log(`New high score achieved: ${this.gameState.score} on level ${this.gameState.current_level}`);
+        saveHighScore(this.gameState.score, this.gameState.current_level);
+      } else {
+        console.log(`Score ${this.gameState.score} did not qualify as a new high score`);
+      }
+    } catch (error) {
+      console.error('Failed to check/save high score:', error);
+    }
+  }
+
+  private triggerGameOver() {
+    console.log('Game over! Time\'s up!');
+
+    // Set game over flag to stop updates
+    this.isGameOver = true;
+
+    // Stop the timer
+    if (this.timer) {
+      this.timer.destroy();
+      this.timer = null;
+    }
+
+    // Create game over overlay
+    this.createGameOverScreen();
   }
 
   private createHUD() {
@@ -383,6 +475,170 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private createLevelCompleteScreen() {
+    // Create semi-transparent overlay background
+    const overlay = this.add.graphics();
+    overlay.fillStyle(0x000000, 0.7);
+    overlay.fillRect(0, 0, this.cameras.main.width, this.cameras.main.height);
+    overlay.setDepth(200);
+
+    // Calculate panel dimensions and position
+    const panelWidth = 300;
+    const panelHeight = 200;
+    const panelX = (this.cameras.main.width - panelWidth) / 2;
+    const panelY = (this.cameras.main.height - panelHeight) / 2;
+
+    // Create panel background
+    const panelBg = this.add.graphics();
+    panelBg.fillStyle(0x1E293B, 0.9); // Dark blue background
+    panelBg.fillRoundedRect(panelX, panelY, panelWidth, panelHeight, 8);
+    panelBg.setDepth(201);
+
+    // "Level Complete" title
+    const titleText = this.add.text(
+      this.cameras.main.width / 2,
+      panelY + 30,
+      'Level Complete',
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '16px',
+        color: '#16A34A' // Green color
+      }
+    ).setOrigin(0.5, 0);
+    titleText.setDepth(202);
+
+    // Score display
+    const scoreText = this.add.text(
+      this.cameras.main.width / 2,
+      panelY + 70,
+      `Score: ${this.gameState.score}`,
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '14px',
+        color: '#E6EEF6' // Light color
+      }
+    ).setOrigin(0.5, 0);
+    scoreText.setDepth(202);
+
+    // Play Again button
+    const playAgainButton = this.add.text(
+      this.cameras.main.width / 2 - 60,
+      panelY + 120,
+      'Play Again',
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '12px',
+        color: '#0EA5A4' // Teal color
+      }
+    ).setOrigin(0.5, 0);
+    playAgainButton.setDepth(202);
+    playAgainButton.setInteractive();
+    playAgainButton.on('pointerdown', () => this.restartGame());
+
+    // Main Menu button
+    const mainMenuButton = this.add.text(
+      this.cameras.main.width / 2 + 60,
+      panelY + 120,
+      'Main Menu',
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '12px',
+        color: '#64748B' // Slate color
+      }
+    ).setOrigin(0.5, 0);
+    mainMenuButton.setDepth(202);
+    mainMenuButton.setInteractive();
+    mainMenuButton.on('pointerdown', () => this.returnToMenu());
+  }
+
+  private createGameOverScreen() {
+    // Create semi-transparent overlay background
+    const overlay = this.add.graphics();
+    overlay.fillStyle(0x000000, 0.7);
+    overlay.fillRect(0, 0, this.cameras.main.width, this.cameras.main.height);
+    overlay.setDepth(200);
+
+    // Calculate panel dimensions and position
+    const panelWidth = 300;
+    const panelHeight = 200;
+    const panelX = (this.cameras.main.width - panelWidth) / 2;
+    const panelY = (this.cameras.main.height - panelHeight) / 2;
+
+    // Create panel background
+    const panelBg = this.add.graphics();
+    panelBg.fillStyle(0x1E293B, 0.9); // Dark blue background
+    panelBg.fillRoundedRect(panelX, panelY, panelWidth, panelHeight, 8);
+    panelBg.setDepth(201);
+
+    // "Game Over" title in red color
+    const titleText = this.add.text(
+      this.cameras.main.width / 2,
+      panelY + 30,
+      'Game Over',
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '16px',
+        color: '#EF4444' // Red color
+      }
+    ).setOrigin(0.5, 0);
+    titleText.setDepth(202);
+
+    // "Time's up!" message in light color
+    const messageText = this.add.text(
+      this.cameras.main.width / 2,
+      panelY + 70,
+      "Time's up!",
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '14px',
+        color: '#E6EEF6' // Light color
+      }
+    ).setOrigin(0.5, 0);
+    messageText.setDepth(202);
+
+    // Play Again button
+    const playAgainButton = this.add.text(
+      this.cameras.main.width / 2 - 60,
+      panelY + 120,
+      'Play Again',
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '12px',
+        color: '#0EA5A4' // Teal color
+      }
+    ).setOrigin(0.5, 0);
+    playAgainButton.setDepth(202);
+    playAgainButton.setInteractive();
+    playAgainButton.on('pointerdown', () => this.restartGame());
+
+    // Main Menu button
+    const mainMenuButton = this.add.text(
+      this.cameras.main.width / 2 + 60,
+      panelY + 120,
+      'Main Menu',
+      {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '12px',
+        color: '#64748B' // Slate color
+      }
+    ).setOrigin(0.5, 0);
+    mainMenuButton.setDepth(202);
+    mainMenuButton.setInteractive();
+    mainMenuButton.on('pointerdown', () => this.returnToMenu());
+  }
+
+  private restartGame() {
+    // Reset game over flag
+    this.isGameOver = false;
+    // Restart the current scene
+    this.scene.restart();
+  }
+
+  private returnToMenu() {
+    // Return to main menu
+    this.scene.start('MainMenu');
+  }
+
   private setupTimer() {
     // Set up a timer that counts down from 60 seconds
     this.timer = this.time.addEvent({
@@ -395,12 +651,8 @@ export class GameScene extends Phaser.Scene {
 
         if (this.gameState.time_remaining <= 0) {
           this.gameState.time_remaining = 0;
-          // Timer expired - could trigger game over logic here
-          console.log('Timer expired!');
-          if (this.timer) {
-            this.timer.destroy();
-            this.timer = null;
-          }
+          // Timer expired - trigger game over
+          this.triggerGameOver();
         }
       },
       callbackScope: this,
@@ -456,12 +708,13 @@ export class GameScene extends Phaser.Scene {
           this.updateTimerDisplay();
         },
         triggerGameOver: () => {
-          this.gameState.time_remaining = 0;
-          this.updateTimerDisplay();
+          // Manually trigger game over logic
+          this.isGameOver = true;
           if (this.timer) {
             this.timer.destroy();
             this.timer = null;
           }
+          this.createGameOverScreen();
         },
         getTimerDisplay: () => this.timerText ? this.timerText.text : null,
         getTimerColor: () => this.timerText ? this.timerText.style.color : null,
@@ -492,6 +745,132 @@ export class GameScene extends Phaser.Scene {
         })),
         collectCoin: (id: string) => {
           this.collectCoin(id);
+        },
+        // Level completion commands
+        movePlayerToExit: () => {
+          const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
+          const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
+          const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+          const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+
+          const exitX = offsetX + this.mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+          const exitY = offsetY + this.mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+
+          this.player.x = exitX;
+          this.player.y = exitY;
+          this.gameState.player_position = { x: exitX, y: exitY };
+          this.checkExitCollision();
+        },
+        triggerLevelComplete: () => {
+          this.completeLevel();
+        },
+        clickPlayAgain: () => {
+          // Find and click the Play Again button if it exists
+          const playAgainButton = this.children.list.find(child =>
+            child instanceof Phaser.GameObjects.Text && child.text === 'Play Again'
+          );
+          if (playAgainButton) {
+            playAgainButton.emit('pointerdown');
+          }
+        },
+        clickMainMenu: () => {
+          // Find and click the Main Menu button if it exists
+          const mainMenuButton = this.children.list.find(child =>
+            child instanceof Phaser.GameObjects.Text && child.text === 'Main Menu'
+          );
+          if (mainMenuButton) {
+            mainMenuButton.emit('pointerdown');
+          }
+        },
+        getLevelCompleteElements: () => {
+          const elements = {
+            title: null as string | null,
+            score: null as string | null,
+            playAgainButton: null as string | null,
+            mainMenuButton: null as string | null
+          };
+
+          this.children.list.forEach(child => {
+            if (child instanceof Phaser.GameObjects.Text) {
+              if (child.text === 'Level Complete') {
+                elements.title = child.text;
+              } else if (child.text.startsWith('Score: ')) {
+                elements.score = child.text;
+              } else if (child.text === 'Play Again') {
+                elements.playAgainButton = child.text;
+              } else if (child.text === 'Main Menu') {
+                elements.mainMenuButton = child.text;
+              }
+            }
+          });
+
+          return elements;
+        },
+        getGameOverElements: () => {
+          const elements = {
+            title: null as string | null,
+            message: null as string | null,
+            playAgainButton: null as string | null,
+            mainMenuButton: null as string | null
+          };
+
+          this.children.list.forEach(child => {
+            if (child instanceof Phaser.GameObjects.Text) {
+              if (child.text === 'Game Over') {
+                elements.title = child.text;
+              } else if (child.text === "Time's up!") {
+                elements.message = child.text;
+              } else if (child.text === 'Play Again') {
+                elements.playAgainButton = child.text;
+              } else if (child.text === 'Main Menu') {
+                elements.mainMenuButton = child.text;
+              }
+            }
+          });
+
+          return elements;
+        },
+        // High score commands
+        checkHighScore: (score: number) => {
+          // Validate input same as saveHighScore function
+          if (typeof score !== 'number' || score < 0) {
+            return false;
+          }
+          const highScores = getHighScores();
+          return highScores.length < 10 || score > (highScores[highScores.length - 1]?.score || 0);
+        },
+        saveHighScore: (score: number, level: number) => {
+          saveHighScore(score, level);
+        },
+        getHighScores: () => {
+          return getHighScores();
+        },
+        clearHighScores: () => {
+          try {
+            localStorage.removeItem('pixel-game-high-scores');
+            return true;
+          } catch (error) {
+            console.error('Failed to clear high scores:', error);
+            return false;
+          }
+        },
+        clickPlayAgainFromGameOver: () => {
+          // Find and click the Play Again button from game over screen
+          const playAgainButton = this.children.list.find(child =>
+            child instanceof Phaser.GameObjects.Text && child.text === 'Play Again'
+          );
+          if (playAgainButton) {
+            playAgainButton.emit('pointerdown');
+          }
+        },
+        clickMainMenuFromGameOver: () => {
+          // Find and click the Main Menu button from game over screen
+          const mainMenuButton = this.children.list.find(child =>
+            child instanceof Phaser.GameObjects.Text && child.text === 'Main Menu'
+          );
+          if (mainMenuButton) {
+            mainMenuButton.emit('pointerdown');
+          }
         }
       }
     };
