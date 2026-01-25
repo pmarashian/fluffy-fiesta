@@ -1,0 +1,171 @@
+import { MazeData } from '../types/MazeData';
+
+export function generateMaze(seed?: number): MazeData {
+  // Set seed if provided for reproducible mazes
+  if (seed !== undefined) {
+    Phaser.Math.RND.sow([seed]);
+  }
+
+  const WIDTH = 21;
+  const HEIGHT = 21;
+
+  // Initialize grid with walls (1 = wall, 0 = floor)
+  const grid: number[][] = [];
+  for (let y = 0; y < HEIGHT; y++) {
+    grid[y] = [];
+    for (let x = 0; x < WIDTH; x++) {
+      grid[y][x] = 1; // Wall
+    }
+  }
+
+  // Recursive backtracking maze generation
+  function carveMaze(x: number, y: number) {
+    // Mark current cell as floor
+    grid[y][x] = 0;
+
+    // Define directions: up, right, down, left
+    const directions = [
+      { dx: 0, dy: -2 }, // Up
+      { dx: 2, dy: 0 },  // Right
+      { dx: 0, dy: 2 },  // Down
+      { dx: -2, dy: 0 }  // Left
+    ];
+
+    // Shuffle directions for random maze
+    Phaser.Utils.Array.Shuffle(directions);
+
+    // Try each direction
+    for (const dir of directions) {
+      const nx = x + dir.dx;
+      const ny = y + dir.dy;
+
+      // Check bounds and ensure target is a wall
+      if (nx >= 0 && nx < WIDTH && ny >= 0 && ny < HEIGHT && grid[ny][nx] === 1) {
+        // Carve path to neighbor (remove wall between current and neighbor)
+        grid[y + dir.dy / 2][x + dir.dx / 2] = 0;
+        // Recurse to neighbor
+        carveMaze(nx, ny);
+      }
+    }
+  }
+
+  // Start carving from center-ish position (odd coordinates for proper maze structure)
+  const startX = 1; // Must be odd for proper maze generation
+  const startY = 1; // Must be odd for proper maze generation
+  carveMaze(startX, startY);
+
+  // Ensure start and exit positions are floors
+  grid[1][1] = 0; // Start position
+  grid[19][19] = 0; // Exit position
+
+  // Validate maze is solvable using flood fill
+  const isSolvable = validateSolvablePath(grid, { x: 1, y: 1 }, { x: 19, y: 19 });
+  if (!isSolvable) {
+    // If maze isn't solvable, regenerate (should be rare with recursive backtracking)
+    return generateMaze(seed);
+  }
+
+  // Generate coin positions (randomly place on floor tiles)
+  const coinPositions = generateCoinPositions(grid, 10); // 10 coins
+
+  return {
+    grid,
+    width: WIDTH,
+    height: HEIGHT,
+    coin_positions: coinPositions,
+    exit_position: { x: 19, y: 19 },
+    start_position: { x: 1, y: 1 }
+  };
+}
+
+// Validate maze has a path from start to exit using flood fill
+function validateSolvablePath(grid: number[][], start: { x: number; y: number }, exit: { x: number; y: number }): boolean {
+  const width = grid[0].length;
+  const height = grid.length;
+
+  // Create visited grid
+  const visited: boolean[][] = [];
+  for (let y = 0; y < height; y++) {
+    visited[y] = new Array(width).fill(false);
+  }
+
+  // Flood fill from start
+  function floodFill(x: number, y: number): boolean {
+    // Check bounds
+    if (x < 0 || x >= width || y < 0 || y >= height) {
+      return false;
+    }
+
+    // Check if wall or already visited
+    if (grid[y][x] === 1 || visited[y][x]) {
+      return false;
+    }
+
+    // Mark as visited
+    visited[y][x] = true;
+
+    // Check if we reached exit
+    if (x === exit.x && y === exit.y) {
+      return true;
+    }
+
+    // Try all 4 directions
+    const directions = [
+      { dx: 0, dy: -1 }, // Up
+      { dx: 1, dy: 0 },  // Right
+      { dx: 0, dy: 1 },  // Down
+      { dx: -1, dy: 0 }  // Left
+    ];
+
+    for (const dir of directions) {
+      if (floodFill(x + dir.dx, y + dir.dy)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  return floodFill(start.x, start.y);
+}
+
+// Generate random coin positions on floor tiles
+function generateCoinPositions(grid: number[][], count: number): { x: number; y: number; id: string }[] {
+  const width = grid[0].length;
+  const height = grid.length;
+  const floorPositions: { x: number; y: number }[] = [];
+
+  // Collect all floor positions
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (grid[y][x] === 0) { // Floor tile
+        floorPositions.push({ x, y });
+      }
+    }
+  }
+
+  // Shuffle and take first 'count' positions (avoiding start and exit areas)
+  Phaser.Utils.Array.Shuffle(floorPositions);
+
+  const coins: { x: number; y: number; id: string }[] = [];
+  let coinCount = 0;
+
+  for (const pos of floorPositions) {
+    // Avoid placing coins too close to start (within 3 tiles) or exit (within 2 tiles)
+    const distanceFromStart = Math.abs(pos.x - 1) + Math.abs(pos.y - 1);
+    const distanceFromExit = Math.abs(pos.x - 19) + Math.abs(pos.y - 19);
+
+    if (distanceFromStart > 3 && distanceFromExit > 2 && coinCount < count) {
+      coins.push({
+        x: pos.x,
+        y: pos.y,
+        id: `coin_${coinCount}`
+      });
+      coinCount++;
+    }
+
+    if (coinCount >= count) break;
+  }
+
+  return coins;
+}
