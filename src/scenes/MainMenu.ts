@@ -67,9 +67,12 @@ export class MainMenu extends Phaser.Scene {
         button.on('pointerdown', () => {
           this.showHighScores();
         });
+      } else if (config.text === 'Settings') {
+        button.on('pointerdown', () => {
+          this.showSettings();
+        });
       }
       // Other buttons can be handled later
-      // else if (config.text === 'Settings') { ... }
       // else if (config.text === 'Quit') { ... }
 
       buttons.push(button);
@@ -104,6 +107,12 @@ export class MainMenu extends Phaser.Scene {
     // Pause MainMenu scene and launch HighScores scene as overlay
     this.scene.pause();
     this.scene.launch('HighScores');
+  }
+
+  private showSettings() {
+    // Pause MainMenu scene and launch Settings scene as overlay
+    this.scene.pause();
+    this.scene.launch('Settings');
   }
 
   private setupTestSeam() {
@@ -151,6 +160,11 @@ export class MainMenu extends Phaser.Scene {
         // Add command to trigger high scores modal for testing
         clickHighScores: () => {
           this.showHighScores();
+        },
+
+        // Add command to trigger settings modal for testing
+        clickSettings: () => {
+          this.showSettings();
         },
 
         // Add command to verify scene transition

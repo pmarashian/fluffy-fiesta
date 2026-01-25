@@ -1,0 +1,345 @@
+import { loadSettings, saveSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
+
+// Global type declarations for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
+
+export class Settings extends Phaser.Scene {
+  private settings: Settings;
+  private musicSlider: any = null;
+  private sfxSlider: any = null;
+  private musicValueText: Phaser.GameObjects.Text | null = null;
+  private sfxValueText: Phaser.GameObjects.Text | null = null;
+
+  constructor() {
+    super({ key: 'Settings' });
+  }
+
+  preload() {
+    // No assets to load for this scene
+  }
+
+  create() {
+    const { width, height } = this.cameras.main;
+
+    // Load current settings
+    this.settings = loadSettings();
+
+    // Create semi-transparent background overlay
+    const background = this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.7);
+    background.setInteractive();
+
+    // Create modal background
+    const modalWidth = 500;
+    const modalHeight = 400;
+    const modalX = width / 2;
+    const modalY = height / 2;
+
+    const modalBackground = this.add.rectangle(modalX, modalY, modalWidth, modalHeight, 0x1E293B, 1);
+    modalBackground.setStrokeStyle(2, 0x64748B);
+
+    // Create title
+    this.add.text(modalX, modalY - modalHeight / 2 + 30, 'Settings', {
+      fontSize: '24px',
+      color: '#E6EEF6',
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    // Create volume controls
+    this.createVolumeControls(modalX, modalY - modalHeight / 2 + 80);
+
+    // Create back button
+    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 40, 'Back', {
+      fontSize: '18px',
+      color: '#94A3B8',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
+    }).setOrigin(0.5);
+
+    backButton.setInteractive({ useHandCursor: true });
+
+    // Add hover effect
+    backButton.on('pointerover', () => {
+      backButton.setScale(1.1);
+    });
+
+    backButton.on('pointerout', () => {
+      backButton.setScale(1.0);
+    });
+
+    // Add click handler
+    backButton.on('pointerdown', () => {
+      this.closeSettings();
+    });
+
+    // Set up test seam
+    this.setupTestSeam();
+  }
+
+  private createVolumeControls(startX: number, startY: number) {
+    const sliderWidth = 200;
+    const sliderHeight = 20;
+    const spacing = 60;
+
+    // Music Volume Slider
+    this.createVolumeSlider(
+      startX,
+      startY,
+      sliderWidth,
+      sliderHeight,
+      'Music Volume',
+      this.settings.music_volume,
+      (value: number) => {
+        this.settings.music_volume = value;
+        this.saveAndApplySettings();
+      },
+      'music'
+    );
+
+    // SFX Volume Slider
+    this.createVolumeSlider(
+      startX,
+      startY + spacing,
+      sliderWidth,
+      sliderHeight,
+      'SFX Volume',
+      this.settings.sfx_volume,
+      (value: number) => {
+        this.settings.sfx_volume = value;
+        this.saveAndApplySettings();
+      },
+      'sfx'
+    );
+  }
+
+  private createVolumeSlider(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    label: string,
+    initialValue: number,
+    onChange: (value: number) => void,
+    type: 'music' | 'sfx'
+  ) {
+    // Label text
+    this.add.text(x - width / 2 - 10, y, label, {
+      fontSize: '14px',
+      color: '#E6EEF6',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
+    }).setOrigin(1, 0.5);
+
+    // Slider track
+    const track = this.add.rectangle(x, y, width, height, 0x64748B);
+    track.setStrokeStyle(1, 0x94A3B8);
+
+    // Slider fill (initial)
+    const fillWidth = width * initialValue;
+    const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, height, 0x0EA5A4);
+
+    // Slider handle
+    const handleX = x - width / 2 + (width * initialValue);
+    const handle = this.add.circle(handleX, y, 12, 0xE6EEF6);
+    handle.setStrokeStyle(2, 0x64748B);
+    handle.setInteractive({ useHandCursor: true });
+
+    // Value text
+    const valueText = this.add.text(x + width / 2 + 20, y, `${Math.round(initialValue * 100)}%`, {
+      fontSize: '14px',
+      color: '#E6EEF6',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
+    }).setOrigin(0, 0.5);
+
+    // Store references based on type
+    if (type === 'music') {
+      this.musicSlider = { track, fill, handle };
+      this.musicValueText = valueText;
+    } else {
+      this.sfxSlider = { track, fill, handle };
+      this.sfxValueText = valueText;
+    }
+
+    // Handle dragging
+    let isDragging = false;
+
+    handle.on('pointerdown', () => {
+      isDragging = true;
+    });
+
+    this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (isDragging && pointer.isDown) {
+        this.updateSliderValue(pointer.x, x, width, height, fill, handle, valueText, onChange);
+      }
+    });
+
+    this.input.on('pointerup', () => {
+      isDragging = false;
+    });
+
+    // Click on track to set value
+    track.setInteractive();
+    track.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      this.updateSliderValue(pointer.x, x, width, height, fill, handle, valueText, onChange);
+    });
+  }
+
+  private updateSliderValue(
+    pointerX: number,
+    sliderX: number,
+    sliderWidth: number,
+    sliderHeight: number,
+    fill: Phaser.GameObjects.Rectangle,
+    handle: Phaser.GameObjects.Circle,
+    valueText: Phaser.GameObjects.Text,
+    onChange: (value: number) => void
+  ) {
+    // Calculate value based on pointer position
+    const relativeX = pointerX - (sliderX - sliderWidth / 2);
+    const clampedX = Phaser.Math.Clamp(relativeX, 0, sliderWidth);
+    const value = clampedX / sliderWidth;
+
+    // Update fill width
+    fill.width = clampedX;
+    fill.x = sliderX - sliderWidth / 2 + clampedX / 2;
+
+    // Update handle position
+    handle.x = sliderX - sliderWidth / 2 + clampedX;
+
+    // Update value text
+    valueText.setText(`${Math.round(value * 100)}%`);
+
+    // Call change callback
+    onChange(value);
+  }
+
+  private saveAndApplySettings() {
+    // Save settings to localStorage
+    saveSettings(this.settings);
+
+    // Apply volume changes immediately (when audio is implemented)
+    // For now, just save to localStorage
+    // This will be enhanced when audio is added to the game
+  }
+
+  private closeSettings() {
+    this.scene.stop('Settings');
+    this.scene.start('MainMenu');
+  }
+
+  private setupTestSeam() {
+    window.__TEST__ = {
+      sceneKey: this.scene.key,
+      commands: {
+        // Get current settings
+        getSettings: () => {
+          return this.settings;
+        },
+
+        // Get music volume value
+        getMusicVolume: () => {
+          return this.settings.music_volume;
+        },
+
+        // Get SFX volume value
+        getSfxVolume: () => {
+          return this.settings.sfx_volume;
+        },
+
+        // Get music volume display text
+        getMusicVolumeText: () => {
+          return this.musicValueText ? this.musicValueText.text : null;
+        },
+
+        // Get SFX volume display text
+        getSfxVolumeText: () => {
+          return this.sfxValueText ? this.sfxValueText.text : null;
+        },
+
+        // Set music volume programmatically
+        setMusicVolume: (value: number) => {
+          const clampedValue = Phaser.Math.Clamp(value, 0, 1);
+          this.settings.music_volume = clampedValue;
+          this.saveAndApplySettings();
+
+          // Update UI if sliders exist
+          if (this.musicSlider && this.musicValueText) {
+            const { track, fill, handle } = this.musicSlider;
+            const sliderX = track.x;
+            const sliderWidth = track.width;
+
+            fill.width = sliderWidth * clampedValue;
+            fill.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue) / 2;
+            handle.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue);
+            this.musicValueText.setText(`${Math.round(clampedValue * 100)}%`);
+          }
+        },
+
+        // Set SFX volume programmatically
+        setSfxVolume: (value: number) => {
+          const clampedValue = Phaser.Math.Clamp(value, 0, 1);
+          this.settings.sfx_volume = clampedValue;
+          this.saveAndApplySettings();
+
+          // Update UI if sliders exist
+          if (this.sfxSlider && this.sfxValueText) {
+            const { track, fill, handle } = this.sfxSlider;
+            const sliderX = track.x;
+            const sliderWidth = track.width;
+
+            fill.width = sliderWidth * clampedValue;
+            fill.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue) / 2;
+            handle.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue);
+            this.sfxValueText.setText(`${Math.round(clampedValue * 100)}%`);
+          }
+        },
+
+        // Get the title text
+        getTitleText: () => {
+          const title = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text === 'Settings'
+          ) as Phaser.GameObjects.Text;
+          return title ? title.text : null;
+        },
+
+        // Get the back button text
+        getBackButtonText: () => {
+          const backButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text === 'Back'
+          ) as Phaser.GameObjects.Text;
+          return backButton ? backButton.text : null;
+        },
+
+        // Get back button color
+        getBackButtonColor: () => {
+          const backButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text === 'Back'
+          ) as Phaser.GameObjects.Text;
+          return backButton ? backButton.style.color : null;
+        },
+
+        // Click back button to close modal
+        clickBackButton: () => {
+          const backButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text === 'Back'
+          ) as Phaser.GameObjects.Text;
+          if (backButton && backButton.input) {
+            backButton.emit('pointerdown');
+          }
+        },
+
+        // Check if settings modal is open
+        isSettingsModalOpen: () => {
+          return this.scene.key === 'Settings';
+        }
+      }
+    };
+  }
+}
