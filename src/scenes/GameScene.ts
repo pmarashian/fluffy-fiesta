@@ -424,6 +424,11 @@ export class GameScene extends Phaser.Scene {
       const minutes = Math.floor(this.gameState.time_remaining / 60);
       const seconds = this.gameState.time_remaining % 60;
       const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+      // Change color to red when less than 10 seconds remaining, otherwise white
+      const color = this.gameState.time_remaining < 10 ? '#EF4444' : '#ffffff';
+      timerText.setColor(color);
+
       timerText.setText(`Time: ${formattedTime}`);
     }
   }
@@ -451,6 +456,20 @@ export class GameScene extends Phaser.Scene {
         getCurrentLevel: () => this.gameState.current_level,
         getScore: () => this.gameState.score,
         getTimeRemaining: () => this.gameState.time_remaining,
+        getTimerColor: () => {
+          const timerText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Time:')
+          ) as Phaser.GameObjects.Text;
+          return timerText ? timerText.style.color : null;
+        },
+        getTimerText: () => {
+          const timerText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Time:')
+          ) as Phaser.GameObjects.Text;
+          return timerText ? timerText.text : null;
+        },
         getCoinsCollected: () => this.gameState.coins_collected,
         getMazeSeed: () => this.gameState.maze_seed,
         getMazeData: () => mazeData,
