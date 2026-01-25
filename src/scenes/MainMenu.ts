@@ -1,0 +1,98 @@
+export class MainMenu extends Phaser.Scene {
+  constructor() {
+    super({ key: 'MainMenu' });
+  }
+
+  preload() {
+    // Load any assets needed for the main menu
+    // For now, we'll use built-in text rendering
+  }
+
+  create() {
+    const { width, height } = this.cameras.main;
+
+    // Create title
+    const title = this.add.text(width / 2, height * 0.3, 'PixelMaze', {
+      fontSize: '32px',
+      color: '#E6EEF6',
+      fontFamily: '"Press Start 2P", "Courier New", monospace',
+      fontStyle: 'bold'
+    }).setOrigin(0.5);
+
+    // Define button configurations
+    const buttonConfigs = [
+      { text: 'Start Game', color: '#0EA5A4', y: height * 0.5 },
+      { text: 'High Scores', color: '#64748B', y: height * 0.5 + 60 },
+      { text: 'Settings', color: '#64748B', y: height * 0.5 + 120 },
+      { text: 'Quit', color: '#EF4444', y: height * 0.5 + 180 }
+    ];
+
+    // Create buttons
+    const buttons: Phaser.GameObjects.Text[] = [];
+
+    buttonConfigs.forEach(config => {
+      const button = this.add.text(width / 2, config.y, config.text, {
+        fontSize: '20px',
+        color: config.color,
+        fontFamily: '"Press Start 2P", "Courier New", monospace'
+      }).setOrigin(0.5);
+
+      // Make button interactive
+      button.setInteractive({ useHandCursor: true });
+
+      // Add hover effect
+      button.on('pointerover', () => {
+        button.setScale(1.1);
+      });
+
+      button.on('pointerout', () => {
+        button.setScale(1.0);
+      });
+
+      buttons.push(button);
+    });
+
+    // Set up test seam for browser testing
+    this.setupTestSeam();
+  }
+
+  private setupTestSeam() {
+    window.__TEST__ = {
+      sceneKey: this.scene.key,
+      commands: {
+        // Test commands for browser verification
+        getTitleText: () => {
+          const title = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text === 'PixelMaze'
+          ) as Phaser.GameObjects.Text;
+          return title ? title.text : null;
+        },
+
+        getButtonTexts: () => {
+          const buttons = this.children.getAll().filter(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text !== 'PixelMaze'
+          ) as Phaser.GameObjects.Text[];
+          return buttons.map(button => button.text);
+        },
+
+        getTitleColor: () => {
+          const title = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text === 'PixelMaze'
+          ) as Phaser.GameObjects.Text;
+          return title ? title.style.color : null;
+        },
+
+        getButtonColors: () => {
+          const buttons = this.children.getAll().filter(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text !== 'PixelMaze'
+          ) as Phaser.GameObjects.Text[];
+          return buttons.map(button => button.style.color);
+        }
+      }
+    };
+  }
+}
