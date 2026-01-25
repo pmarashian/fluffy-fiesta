@@ -47,6 +47,7 @@ export class GameScene extends Phaser.Scene {
     // Initialize scene elements
     this.createBackground();
     this.renderMaze();
+    this.renderCoins();
     this.createPlayer();
     this.createUI();
 
@@ -297,6 +298,25 @@ export class GameScene extends Phaser.Scene {
       .setStrokeStyle(2, 0x229954);
   }
 
+  private renderCoins() {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.coin_positions) return;
+
+    const TILE_SIZE = 16; // 16x16 pixels per tile
+    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
+    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+
+    // Render each coin
+    for (const coin of mazeData.coin_positions) {
+      const pixelX = offsetX + coin.x * TILE_SIZE + TILE_SIZE / 2;
+      const pixelY = offsetY + coin.y * TILE_SIZE + TILE_SIZE / 2;
+
+      // Create 16x16 coin sprite with gold color
+      this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
+        .setStrokeStyle(1, 0xf39c12);
+    }
+  }
+
   private setupTimer() {
     // Create countdown timer
     this.timerEvent = this.time.addEvent({
@@ -362,6 +382,10 @@ export class GameScene extends Phaser.Scene {
         getStartPosition: () => mazeData?.start_position || null,
         getExitPosition: () => mazeData?.exit_position || null,
         getCoinPositions: () => mazeData?.coin_positions || [],
+        getCoinCount: () => mazeData?.coin_positions?.length || 0,
+        isCoinAt: (gridX: number, gridY: number) => {
+          return mazeData?.coin_positions?.some(coin => coin.x === gridX && coin.y === gridY) || false;
+        },
         // Player-specific commands
         getPlayerPosition: () => this.gameState.player_position,
         getPlayerPixelPosition: () => ({
