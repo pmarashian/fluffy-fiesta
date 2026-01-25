@@ -316,7 +316,12 @@ export class GameScene extends Phaser.Scene {
       color: '#ffffff'
     });
 
-    this.add.text(10, 50, `Time: ${this.gameState.time_remaining}`, {
+    // Format initial time as MM:SS
+    const minutes = Math.floor(this.gameState.time_remaining / 60);
+    const seconds = this.gameState.time_remaining % 60;
+    const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+    this.add.text(10, 50, `Time: ${formattedTime}`, {
       fontSize: '16px',
       color: '#ffffff'
     });
@@ -381,13 +386,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setupTimer() {
-    // Create countdown timer
-    this.timerEvent = this.time.addEvent({
-      delay: 1000, // 1 second
-      callback: this.updateTimer,
-      callbackScope: this,
-      loop: true
-    });
+    try {
+      // Create countdown timer
+      this.timerEvent = this.time.addEvent({
+        delay: 1000, // 1 second
+        callback: this.updateTimer,
+        callbackScope: this,
+        loop: true
+      });
+    } catch (error) {
+      console.error('Timer initialization failed; using default 60s.');
+      this.gameState.time_remaining = 60;
+      this.updateTimerDisplay();
+    }
   }
 
   private updateTimer() {
@@ -409,7 +420,11 @@ export class GameScene extends Phaser.Scene {
     ) as Phaser.GameObjects.Text;
 
     if (timerText) {
-      timerText.setText(`Time: ${this.gameState.time_remaining}`);
+      // Format time as MM:SS
+      const minutes = Math.floor(this.gameState.time_remaining / 60);
+      const seconds = this.gameState.time_remaining % 60;
+      const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      timerText.setText(`Time: ${formattedTime}`);
     }
   }
 
