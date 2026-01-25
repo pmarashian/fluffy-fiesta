@@ -77,8 +77,7 @@ export class GameScene extends Phaser.Scene {
     if (!mazeData) return;
 
     const TILE_SIZE = 16;
-    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
-    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Create player sprite at start position
     const startX = offsetX + mazeData.start_position.x * TILE_SIZE + TILE_SIZE / 2;
@@ -136,8 +135,7 @@ export class GameScene extends Phaser.Scene {
     const currentY = this.player.y;
 
     // Calculate current grid position
-    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
-    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
     const gridX = Math.floor((currentX - offsetX) / TILE_SIZE);
     const gridY = Math.floor((currentY - offsetY) / TILE_SIZE);
 
@@ -191,8 +189,19 @@ export class GameScene extends Phaser.Scene {
 
     // Apply movement
     if (moveX !== 0 || moveY !== 0) {
-      this.player.x += moveX;
-      this.player.y += moveY;
+      const newX = this.player.x + moveX;
+      const newY = this.player.y + moveY;
+
+      // Prevent player from moving into HUD area (HUD is at y=8, height=32)
+      const hudBottom = 8 + 32; // 40px
+      if (newY - 6 >= hudBottom) { // Player sprite is 12px tall, check center point
+        this.player.x = newX;
+        this.player.y = newY;
+      } else {
+        // Only allow horizontal movement if vertical would overlap HUD
+        this.player.x = newX;
+        // Keep vertical position unchanged
+      }
 
       // Update player position in game state (grid coordinates)
       const newGridX = Math.floor((this.player.x - offsetX) / TILE_SIZE);
@@ -258,8 +267,7 @@ export class GameScene extends Phaser.Scene {
     if (!coinPosition) return;
 
     const TILE_SIZE = 16;
-    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
-    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Calculate pixel position
     const pixelX = offsetX + coinPosition.x * TILE_SIZE + TILE_SIZE / 2;
@@ -305,28 +313,70 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createUI() {
-    // Create basic UI elements
-    this.add.text(10, 10, `Level: ${this.gameState.current_level}`, {
-      fontSize: '16px',
-      color: '#ffffff'
-    });
+    try {
+      // HUD configuration
+      const HUD_Y = 8;
+      const HUD_HEIGHT = 32;
+      const HUD_PADDING = 8;
+      const HUD_WIDTH = this.cameras.main.width;
 
-    // Format initial time as MM:SS
-    const minutes = Math.floor(this.gameState.time_remaining / 60);
-    const seconds = this.gameState.time_remaining % 60;
-    const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+      // Create HUD background
+      const hudBackground = this.add.graphics();
+      hudBackground.fillStyle(0x1E293B, 0.8); // #1E293B with 80% opacity
+      hudBackground.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 4); // rounded corners 4px
+      hudBackground.setDepth(100); // Above game elements
 
-    this.add.text(10, 30, `Time: ${formattedTime}`, {
-      fontSize: '16px',
-      color: '#ffffff'
-    });
+      // Format initial time as MM:SS
+      const minutes = Math.floor(this.gameState.time_remaining / 60);
+      const seconds = this.gameState.time_remaining % 60;
+      const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 
-    // Create coin counter on the right side of HUD
-    const coinText = this.add.text(this.cameras.main.width - 10, 10, `Coins: ${this.gameState.score}`, {
-      fontSize: '16px',
-      color: '#FBBF24'
-    });
-    coinText.setOrigin(1, 0); // Right-align the text
+      // Create timer text on the left side within HUD
+      const timerText = this.add.text(HUD_PADDING, HUD_Y + HUD_PADDING, `Time: ${formattedTime}`, {
+        fontSize: '16px',
+        color: '#ffffff'
+      });
+      timerText.setDepth(101); // Above HUD background
+
+      // Create coin counter on the right side within HUD
+      const coinText = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
+        fontSize: '16px',
+        color: '#FBBF24'
+      });
+      coinText.setOrigin(1, 0); // Right-align the text
+      coinText.setDepth(101); // Above HUD background
+
+      // Store HUD height for maze positioning
+      (this as any).hudHeight = HUD_HEIGHT + HUD_Y;
+    } catch (error) {
+      console.error('HUD rendering failed.');
+      // Continue game without HUD
+      (this as any).hudHeight = 0; // Default to no HUD offset
+    }
+  }
+
+  private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number } {
+    const TILE_SIZE = 16;
+    const mazePixelWidth = mazeData.width * TILE_SIZE;
+    const mazePixelHeight = mazeData.height * TILE_SIZE;
+
+    // Get available game area height (below HUD)
+    const hudHeight = (this as any).hudHeight || 0;
+    const availableHeight = this.cameras.main.height - hudHeight;
+
+    // Center maze horizontally in full width
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+
+    // Center maze vertically in the available space below HUD
+    const offsetY = hudHeight + (availableHeight - mazePixelHeight) / 2;
+
+    // Check for overlap and adjust if necessary
+    if (offsetY < hudHeight) {
+      console.warn('HUD overlap detected; adjusting camera offset.');
+      return { offsetX, offsetY: hudHeight + 8 }; // Add margin below HUD
+    }
+
+    return { offsetX, offsetY };
   }
 
   private renderMaze() {
@@ -336,11 +386,8 @@ export class GameScene extends Phaser.Scene {
     const TILE_SIZE = 16; // 16x16 pixels per tile
     const { grid, width, height, start_position } = mazeData;
 
-    // Calculate offset to center the maze in the game area
-    const mazePixelWidth = width * TILE_SIZE;
-    const mazePixelHeight = height * TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
+    // Get maze offsets accounting for HUD space
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Render each tile
     for (let y = 0; y < height; y++) {
@@ -373,8 +420,7 @@ export class GameScene extends Phaser.Scene {
     if (!mazeData || !mazeData.coin_positions) return;
 
     const TILE_SIZE = 16; // 16x16 pixels per tile
-    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
-    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Render each coin
     for (const coin of mazeData.coin_positions) {
@@ -532,8 +578,7 @@ export class GameScene extends Phaser.Scene {
         setPlayerPosition: (gridX: number, gridY: number) => {
           if (this.player && this.canMoveTo(gridX, gridY, mazeData)) {
             const TILE_SIZE = 16;
-            const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
-            const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+            const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
             this.player.x = offsetX + gridX * TILE_SIZE + TILE_SIZE / 2;
             this.player.y = offsetY + gridY * TILE_SIZE + TILE_SIZE / 2;
             this.gameState.player_position.x = gridX;
