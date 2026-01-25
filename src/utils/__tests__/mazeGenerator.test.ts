@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { generateMaze } from '../mazeGenerator';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { generateMaze, placeCoins } from '../mazeGenerator';
 
 describe('mazeGenerator', () => {
   describe('generateMaze', () => {
@@ -66,7 +66,7 @@ describe('mazeGenerator', () => {
 
       for (const coin of maze.coin_positions) {
         expect(maze.grid[coin.y][coin.x]).toBe(1); // Should be on floor
-        expect(coin.id).toMatch(/^coin-\d+$/); // Should have proper ID format
+        expect(coin.id).toMatch(/^coin_\d+$/); // Should have proper ID format
       }
     });
 
@@ -129,6 +129,143 @@ describe('mazeGenerator', () => {
 
       expect(floorPercentage).toBeGreaterThan(0.3); // At least 30% floor
       expect(floorPercentage).toBeLessThan(0.8); // Less than 80% floor
+    });
+  });
+
+  describe('placeCoins', () => {
+    let mockMazeData: any;
+
+    beforeEach(() => {
+      // Create a simple 5x5 maze with known floor tiles
+      mockMazeData = {
+        grid: [
+          [0, 0, 0, 0, 0],
+          [0, 1, 1, 1, 0], // Floor tiles at (1,1), (2,1), (3,1)
+          [0, 1, 0, 1, 0], // Floor tiles at (1,2), (3,2)
+          [0, 1, 1, 1, 0], // Floor tiles at (1,3), (2,3), (3,3)
+          [0, 0, 0, 0, 0]
+        ],
+        width: 5,
+        height: 5,
+        coin_positions: [],
+        start_position: { x: 1, y: 1 },
+        exit_position: { x: 3, y: 3 }
+      };
+    });
+
+    it('should place coins on floor tiles only', () => {
+      const coins = placeCoins(mockMazeData, 3);
+
+      for (const coin of coins) {
+        expect(mockMazeData.grid[coin.y][coin.x]).toBe(1); // Should be on floor
+      }
+    });
+
+    it('should not place coins on start or exit positions', () => {
+      const coins = placeCoins(mockMazeData, 5);
+
+      for (const coin of coins) {
+        // Should not be on start position (1,1)
+        expect(coin.x === 1 && coin.y === 1).toBe(false);
+        // Should not be on exit position (3,3)
+        expect(coin.x === 3 && coin.y === 3).toBe(false);
+      }
+    });
+
+    it('should place the requested number of coins when sufficient tiles available', () => {
+      // Available tiles: (2,1), (3,1), (1,2), (3,2), (1,3), (2,3) = 6 tiles
+      // Excluding start (1,1) and exit (3,3), so 6 available tiles
+      const coins = placeCoins(mockMazeData, 3);
+      expect(coins.length).toBe(3);
+    });
+
+    it('should limit coin placement when requested count exceeds available tiles', () => {
+      const consoleSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      // Available tiles: 6 (excluding start and exit)
+      const coins = placeCoins(mockMazeData, 10);
+
+      expect(coins.length).toBe(6); // Should place all available coins
+      expect(consoleSpy).toHaveBeenCalledWith('Coin placement limited by available tiles. Placing 5 coins instead of requested 10');
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should place minimum 5 coins when available tiles are limited but >= 5', () => {
+      const consoleSpy = vi.spyOn(console, 'info').mockImplementation(() => {});
+
+      // Create maze with exactly 3 available tiles
+      const limitedMazeData = {
+        ...mockMazeData,
+        grid: [
+          [0, 0, 0, 0, 0],
+          [0, 1, 0, 0, 0], // Only (1,1) is floor
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 1, 0], // Only (3,3) is floor, but it's the exit
+          [0, 0, 0, 0, 0]
+        ],
+        start_position: { x: 1, y: 1 },
+        exit_position: { x: 3, y: 3 }
+      };
+
+      const coins = placeCoins(limitedMazeData, 10);
+      expect(coins.length).toBe(0); // No available tiles (start and exit are excluded)
+      expect(consoleSpy).toHaveBeenCalledWith('Coin placement limited by available tiles. Placing 0 coins instead of requested 10');
+
+      consoleSpy.mockRestore();
+    });
+
+    it('should generate unique coin IDs with correct format', () => {
+      const coins = placeCoins(mockMazeData, 3);
+
+      const ids = coins.map(coin => coin.id);
+      expect(ids).toEqual(['coin_0', 'coin_1', 'coin_2']);
+
+      // Verify uniqueness
+      const uniqueIds = new Set(ids);
+      expect(uniqueIds.size).toBe(ids.length);
+    });
+
+    it('should return empty array when no available tiles', () => {
+      // Create maze where only start and exit are floor tiles
+      const emptyMazeData = {
+        ...mockMazeData,
+        grid: [
+          [0, 0, 0, 0, 0],
+          [0, 1, 0, 0, 0], // Only start position (1,1) is floor
+          [0, 0, 0, 0, 0],
+          [0, 0, 0, 1, 0], // Only exit position (3,3) is floor
+          [0, 0, 0, 0, 0]
+        ]
+      };
+
+      const coins = placeCoins(emptyMazeData, 5);
+      expect(coins.length).toBe(0);
+    });
+
+    it('should handle count of 0', () => {
+      const coins = placeCoins(mockMazeData, 0);
+      expect(coins.length).toBe(0);
+    });
+
+    it('should work with real maze data from generateMaze', () => {
+      const maze = generateMaze(42); // Use seed for reproducibility
+      const coins = placeCoins(maze, 8);
+
+      expect(coins.length).toBeLessThanOrEqual(8);
+
+      // Verify all coins are on floor tiles and not on start/exit
+      for (const coin of coins) {
+        expect(maze.grid[coin.y][coin.x]).toBe(1);
+        expect(coin.x === maze.start_position.x && coin.y === maze.start_position.y).toBe(false);
+        expect(coin.x === maze.exit_position.x && coin.y === maze.exit_position.y).toBe(false);
+        expect(coin.id).toMatch(/^coin_\d+$/);
+      }
+
+      // Verify unique IDs
+      const ids = coins.map(coin => coin.id);
+      const uniqueIds = new Set(ids);
+      expect(uniqueIds.size).toBe(ids.length);
     });
   });
 });

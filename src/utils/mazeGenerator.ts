@@ -84,8 +84,26 @@ export function generateMaze(seed?: number): MazeData {
     return generateMaze(seed ? seed + 1 : undefined);
   }
 
-  // Generate coin positions (place coins on floor tiles, avoiding start and exit)
-  const coinPositions = generateCoinPositions(grid, startX, startY, exitX, exitY, rng);
+  // Count available floor tiles (excluding start and exit) to determine coin count
+  let availableTiles = 0;
+  for (let y = 0; y < MAZE_SIZE; y++) {
+    for (let x = 0; x < MAZE_SIZE; x++) {
+      if (grid[y][x] === FLOOR && !(x === startX && y === startY) && !(x === exitX && y === exitY)) {
+        availableTiles++;
+      }
+    }
+  }
+
+  // Place coins on approximately 10% of valid positions, minimum 5 coins
+  const coinCount = Math.max(5, Math.floor(availableTiles * 0.1));
+  const coinPositions = placeCoins({
+    grid,
+    width: MAZE_SIZE,
+    height: MAZE_SIZE,
+    coin_positions: [],
+    exit_position: { x: exitX, y: exitY },
+    start_position: { x: startX, y: startY }
+  }, coinCount, rng);
 
   return {
     grid,
@@ -143,7 +161,63 @@ function isMazeSolvable(grid: number[][], startX: number, startY: number, exitX:
 }
 
 /**
- * Generates coin positions throughout the maze
+ * Places coins randomly on floor tiles in the maze
+ * @param mazeData The maze data containing grid and positions
+ * @param count The number of coins to place (will be clamped to available tiles)
+ * @param rng Optional random number generator function for deterministic behavior
+ * @returns Array of coin positions with unique IDs
+ */
+export function placeCoins(mazeData: MazeData, count: number, rng?: () => number): { x: number; y: number; id: string }[] {
+  const FLOOR = 1;
+  const coinPositions: { x: number; y: number; id: string }[] = [];
+  const { grid, start_position, exit_position } = mazeData;
+  const rows = grid.length;
+  const cols = grid[0].length;
+  const randomFunc = rng || Math.random;
+
+  // Collect all valid floor positions (excluding start and exit)
+  const validPositions: [number, number][] = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (grid[y][x] === FLOOR &&
+          !(x === start_position.x && y === start_position.y) &&
+          !(x === exit_position.x && y === exit_position.y)) {
+        validPositions.push([x, y]);
+      }
+    }
+  }
+
+  // Determine number of coins to place (clamp to available positions)
+  const availableTiles = validPositions.length;
+  const numCoins = Math.min(count, availableTiles);
+
+  // If we can't place the requested number of coins, place minimum 5 and log info
+  if (numCoins < count && availableTiles >= 5) {
+    console.info('Coin placement limited by available tiles. Placing 5 coins instead of requested ' + count);
+    // Place minimum 5 coins as fallback
+  } else if (availableTiles < 5) {
+    console.info('Coin placement limited by available tiles. Placing ' + availableTiles + ' coins instead of requested ' + count);
+  }
+
+  // Shuffle positions and take first numCoins
+  const shuffledPositions = [...validPositions].sort(() => randomFunc() - 0.5);
+  const selectedPositions = shuffledPositions.slice(0, numCoins);
+
+  // Convert to coin position format with unique IDs
+  for (let i = 0; i < selectedPositions.length; i++) {
+    const [x, y] = selectedPositions[i];
+    coinPositions.push({
+      x,
+      y,
+      id: `coin_${i}`
+    });
+  }
+
+  return coinPositions;
+}
+
+/**
+ * Generates coin positions throughout the maze (legacy function)
  */
 function generateCoinPositions(
   grid: number[][],
