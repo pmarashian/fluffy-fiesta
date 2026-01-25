@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { GameState } from '../types/GameState';
 import { generateMaze, MazeData } from '../utils/mazeGenerator';
 import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
+import { loadSettings, Settings } from '../utils/settingsStorage';
+import { audioManager } from '../utils/audioManager';
 
 // Extend Window interface for test seam
 declare global {
@@ -21,6 +23,13 @@ export class GameScene extends Phaser.Scene {
   private timerText!: Phaser.GameObjects.Text;
   private coinCounterText!: Phaser.GameObjects.Text;
   private isGameOver: boolean = false;
+  private controlScheme: 'wasd' | 'arrows' = 'wasd';
+
+  // Audio system
+  private backgroundMusic!: Phaser.Sound.BaseSound;
+  private coinSfx!: Phaser.Sound.BaseSound;
+  private winSfx!: Phaser.Sound.BaseSound;
+  private loseSfx!: Phaser.Sound.BaseSound;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -31,10 +40,26 @@ export class GameScene extends Phaser.Scene {
   preload() {
     console.log('GameScene preload');
     // Load any game assets here if needed
+
+    // Load background music
+    this.load.audio('background-music', 'assets/audio/sfx_Creat_20260124_220935.mp3');
+
+    // Load coin collection sound effect
+    this.load.audio('coin-sfx', 'assets/audio/sfx_A_bri_20260124_220500.mp3');
+
+    // Load win sound effect for level completion
+    this.load.audio('win-sfx', 'assets/audio/win-sfx.mp3');
+
+    // Load lose sound effect for game over
+    this.load.audio('lose-sfx', 'assets/audio/lose-sfx.mp3');
   }
 
   create(data?: any) {
     console.log('GameScene create');
+
+    // Load settings and set control scheme
+    const settings = loadSettings();
+    this.controlScheme = settings.control_scheme;
 
     // Initialize game state with defaults
     this.gameState = {
@@ -62,11 +87,23 @@ export class GameScene extends Phaser.Scene {
     // Set up timer for 60 seconds
     this.setupTimer();
 
-    // Set up test seam for testing
-    this.setupTestSeam();
-
     // Add HUD with game information
     this.createHUD();
+
+    // Initialize audio system
+    this.setupAudio();
+
+    // Start background music if volume > 0
+    const musicVolume = audioManager.getMusicVolume();
+    if (musicVolume > 0 && this.backgroundMusic) {
+      this.backgroundMusic.play({
+        volume: musicVolume,
+        loop: true
+      });
+    }
+
+    // Set up test seam for testing
+    this.setupTestSeam();
   }
 
   update(time: number, delta: number) {
@@ -183,41 +220,58 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setupInput() {
-    // Create cursor keys for arrow key movement
+    // Always create both sets of keys so we can dynamically switch
     this.input.keyboard!.createCursorKeys();
-
-    // Create WASD keys for alternative movement
     this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W);
     this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
 
-    // Handle unknown input keys with warning
+    // Handle unknown input keys with warning based on current control scheme
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
-      const validKeys = [
-        Phaser.Input.Keyboard.KeyCodes.W,
-        Phaser.Input.Keyboard.KeyCodes.A,
-        Phaser.Input.Keyboard.KeyCodes.S,
-        Phaser.Input.Keyboard.KeyCodes.D,
-        Phaser.Input.Keyboard.KeyCodes.UP,
-        Phaser.Input.Keyboard.KeyCodes.DOWN,
-        Phaser.Input.Keyboard.KeyCodes.LEFT,
-        Phaser.Input.Keyboard.KeyCodes.RIGHT
-      ];
+      let validKeys: number[];
 
-      // Check if the pressed key is not one of the valid movement keys
+      if (this.controlScheme === 'wasd') {
+        validKeys = [
+          Phaser.Input.Keyboard.KeyCodes.W,
+          Phaser.Input.Keyboard.KeyCodes.A,
+          Phaser.Input.Keyboard.KeyCodes.S,
+          Phaser.Input.Keyboard.KeyCodes.D
+        ];
+      } else { // arrows
+        validKeys = [
+          Phaser.Input.Keyboard.KeyCodes.UP,
+          Phaser.Input.Keyboard.KeyCodes.DOWN,
+          Phaser.Input.Keyboard.KeyCodes.LEFT,
+          Phaser.Input.Keyboard.KeyCodes.RIGHT
+        ];
+      }
+
+      // Check if the pressed key is not one of the valid movement keys for current scheme
       if (!validKeys.includes(event.keyCode)) {
-        console.warn(`Unknown input key: ${event.key}`);
+        console.warn(`Unknown input key for ${this.controlScheme} scheme: ${event.key}`);
       }
     });
   }
 
   private handlePlayerMovement(delta: number) {
-    const cursors = this.input.keyboard!.createCursorKeys();
-    const wKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W);
-    const aKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
-    const sKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
-    const dKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    // Get appropriate keys based on control scheme
+    let leftKey: Phaser.Input.Keyboard.Key;
+    let rightKey: Phaser.Input.Keyboard.Key;
+    let upKey: Phaser.Input.Keyboard.Key;
+    let downKey: Phaser.Input.Keyboard.Key;
+
+    if (this.controlScheme === 'wasd') {
+      leftKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A);
+      rightKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+      upKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+      downKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    } else { // arrows
+      leftKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.LEFT);
+      rightKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.RIGHT);
+      upKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.UP);
+      downKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.DOWN);
+    }
 
     // Movement speed: 100 pixels per second
     const speed = 100;
@@ -227,23 +281,23 @@ export class GameScene extends Phaser.Scene {
     let newY = this.player.y;
     let moved = false;
 
-    // Handle horizontal movement (A/D or Left/Right)
-    if ((cursors.left.isDown || aKey.isDown) && !(cursors.right.isDown || dKey.isDown)) {
+    // Handle horizontal movement
+    if (leftKey.isDown && !rightKey.isDown) {
       newX = this.player.x - moveDistance;
       this.player.rotation = Math.PI; // Face left
       moved = true;
-    } else if ((cursors.right.isDown || dKey.isDown) && !(cursors.left.isDown || aKey.isDown)) {
+    } else if (rightKey.isDown && !leftKey.isDown) {
       newX = this.player.x + moveDistance;
       this.player.rotation = 0; // Face right
       moved = true;
     }
 
-    // Handle vertical movement (W/S or Up/Down)
-    if ((cursors.up.isDown || wKey.isDown) && !(cursors.down.isDown || sKey.isDown)) {
+    // Handle vertical movement
+    if (upKey.isDown && !downKey.isDown) {
       newY = this.player.y - moveDistance;
       this.player.rotation = -Math.PI / 2; // Face up
       moved = true;
-    } else if ((cursors.down.isDown || sKey.isDown) && !(cursors.up.isDown || wKey.isDown)) {
+    } else if (downKey.isDown && !upKey.isDown) {
       newY = this.player.y + moveDistance;
       this.player.rotation = Math.PI / 2; // Face down
       moved = true;
@@ -381,6 +435,12 @@ export class GameScene extends Phaser.Scene {
       // Update coin counter display immediately
       this.updateCoinCounterDisplay();
 
+      // Play coin collection sound effect
+      const sfxVolume = audioManager.getSfxVolume();
+      if (sfxVolume > 0) {
+        this.coinSfx.play({ volume: sfxVolume });
+      }
+
       console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}`);
     }
   }
@@ -395,6 +455,12 @@ export class GameScene extends Phaser.Scene {
     if (this.timer) {
       this.timer.destroy();
       this.timer = null;
+    }
+
+    // Play win sound effect
+    const sfxVolume = audioManager.getSfxVolume();
+    if (sfxVolume > 0) {
+      this.winSfx.play({ volume: sfxVolume });
     }
 
     // Create level complete overlay
@@ -431,6 +497,12 @@ export class GameScene extends Phaser.Scene {
     if (this.timer) {
       this.timer.destroy();
       this.timer = null;
+    }
+
+    // Play lose sound effect
+    const sfxVolume = audioManager.getSfxVolume();
+    if (sfxVolume > 0) {
+      this.loseSfx.play({ volume: sfxVolume });
     }
 
     // Create game over overlay
@@ -630,7 +702,21 @@ export class GameScene extends Phaser.Scene {
   private restartGame() {
     // Reset game over flag
     this.isGameOver = false;
-    // Restart the current scene
+
+    // Reset game state to initial values
+    this.gameState = {
+      current_level: 1,
+      score: 0,
+      time_remaining: 60,
+      player_position: { x: 0, y: 0 },
+      coins_collected: [],
+      maze_seed: Math.floor(Math.random() * 1000000) // Generate new random seed
+    };
+
+    // Update maze seed for new maze generation
+    this.mazeSeed = this.gameState.maze_seed;
+
+    // Restart the current scene with reset state
     this.scene.restart();
   }
 
@@ -746,6 +832,44 @@ export class GameScene extends Phaser.Scene {
         collectCoin: (id: string) => {
           this.collectCoin(id);
         },
+        // Audio-related commands
+        playCoinSfx: () => {
+          const sfxVolume = audioManager.getSfxVolume();
+          if (sfxVolume > 0 && this.coinSfx) {
+            this.coinSfx.play({ volume: sfxVolume });
+          }
+        },
+        playWinSfx: () => {
+          const sfxVolume = audioManager.getSfxVolume();
+          if (sfxVolume > 0 && this.winSfx) {
+            this.winSfx.play({ volume: sfxVolume });
+          }
+        },
+        playLoseSfx: () => {
+          const sfxVolume = audioManager.getSfxVolume();
+          if (sfxVolume > 0 && this.loseSfx) {
+            this.loseSfx.play({ volume: sfxVolume });
+          }
+        },
+        getSfxVolume: () => audioManager.getSfxVolume(),
+        getCoinSfxLoaded: () => !!this.coinSfx,
+        getWinSfxLoaded: () => !!this.winSfx,
+        getLoseSfxLoaded: () => !!this.loseSfx,
+        // Background music commands
+        playBackgroundMusic: () => {
+          const musicVolume = audioManager.getMusicVolume();
+          if (musicVolume > 0 && this.backgroundMusic) {
+            this.backgroundMusic.play({ volume: musicVolume, loop: true });
+          }
+        },
+        stopBackgroundMusic: () => {
+          if (this.backgroundMusic && this.backgroundMusic.isPlaying) {
+            this.backgroundMusic.stop();
+          }
+        },
+        getMusicVolume: () => audioManager.getMusicVolume(),
+        getBackgroundMusicLoaded: () => !!this.backgroundMusic,
+        getBackgroundMusicPlaying: () => this.backgroundMusic ? this.backgroundMusic.isPlaying : false,
         // Level completion commands
         movePlayerToExit: () => {
           const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
@@ -830,6 +954,11 @@ export class GameScene extends Phaser.Scene {
 
           return elements;
         },
+        // Control scheme commands
+        getCurrentControlScheme: () => {
+          console.log('Test seam: getting current control scheme from GameScene');
+          return this.controlScheme;
+        },
         // High score commands
         checkHighScore: (score: number) => {
           // Validate input same as saveHighScore function
@@ -871,9 +1000,97 @@ export class GameScene extends Phaser.Scene {
           if (mainMenuButton) {
             mainMenuButton.emit('pointerdown');
           }
+        },
+        // Level Complete screen Play Again functionality
+        clickPlayAgainFromLevelComplete: () => {
+          // Find and click the Play Again button from level complete screen
+          const playAgainButton = this.children.list.find(child =>
+            child instanceof Phaser.GameObjects.Text && child.text === 'Play Again'
+          );
+          if (playAgainButton) {
+            playAgainButton.emit('pointerdown');
+          }
+        },
+        getGameStateAfterRestart: () => {
+          // Return game state after restart to verify reset
+          return {
+            score: this.gameState.score,
+            time_remaining: this.gameState.time_remaining,
+            coins_collected: this.gameState.coins_collected.length,
+            maze_seed: this.gameState.maze_seed,
+            current_level: this.gameState.current_level
+          };
+        },
+        verifyNewMazeGenerated: () => {
+          // Check if maze data exists and has different seed
+          return {
+            hasMazeData: !!this.mazeData,
+            mazeSeed: this.mazeSeed,
+            mazeDimensions: this.mazeData ? { width: this.mazeData.width, height: this.mazeData.height } : null
+          };
         }
       }
     };
+  }
+
+  private setupAudio() {
+    try {
+      // Register this scene with the audio manager
+      audioManager.registerGameScene(this);
+
+      // Create background music
+      this.backgroundMusic = this.sound.add('background-music');
+
+      // Create coin collection sound effect
+      this.coinSfx = this.sound.add('coin-sfx');
+
+      // Create win sound effect for level completion
+      this.winSfx = this.sound.add('win-sfx');
+
+      // Create lose sound effect for game over
+      this.loseSfx = this.sound.add('lose-sfx');
+
+      console.log('Audio system initialized with background music, coin, win, and lose SFX');
+    } catch (error) {
+      console.warn('Audio system initialization failed:', error);
+    }
+  }
+
+  /**
+   * Update music volume (called when settings change)
+   */
+  updateMusicVolume(volume: number) {
+    // Update volume on background music if it exists
+    if (this.backgroundMusic) {
+      this.backgroundMusic.setVolume(volume);
+
+      // Start playing if volume > 0 and not already playing
+      if (volume > 0 && !this.backgroundMusic.isPlaying) {
+        this.backgroundMusic.play({ volume: volume, loop: true });
+      }
+      // Stop playing if volume is 0
+      else if (volume === 0 && this.backgroundMusic.isPlaying) {
+        this.backgroundMusic.stop();
+      }
+    }
+    console.log(`Music volume updated to: ${volume}`);
+  }
+
+  /**
+   * Update SFX volume (called when settings change)
+   */
+  updateSfxVolume(volume: number) {
+    // Update volume on existing sound objects
+    if (this.coinSfx) {
+      this.coinSfx.setVolume(volume);
+    }
+    if (this.winSfx) {
+      this.winSfx.setVolume(volume);
+    }
+    if (this.loseSfx) {
+      this.loseSfx.setVolume(volume);
+    }
+    console.log(`SFX volume updated to: ${volume}`);
   }
 
   shutdown() {
@@ -882,5 +1099,8 @@ export class GameScene extends Phaser.Scene {
       this.timer.destroy();
       this.timer = null;
     }
+
+    // Unregister from audio manager
+    audioManager.unregisterGameScene();
   }
 }
