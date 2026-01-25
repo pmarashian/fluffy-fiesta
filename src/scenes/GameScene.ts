@@ -59,11 +59,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    // Game loop
-    if (this.player) {
+    // Game loop - only update if input is not disabled (game over state)
+    if (this.player && !this.isInputDisabled()) {
       this.handlePlayerMovement(delta);
     }
     // Update game state, check collisions, etc.
+  }
+
+  private isInputDisabled(): boolean {
+    return (this.cursors as any)?.disabled === true;
   }
 
   private createBackground() {
@@ -262,6 +266,35 @@ export class GameScene extends Phaser.Scene {
     this.scene.start('LevelComplete', {
       score: this.gameState.score
     });
+  }
+
+  private gameOver(): void {
+    // Stop the timer
+    if (this.timerEvent) {
+      this.timerEvent.destroy();
+      this.timerEvent = null;
+    }
+
+    // Disable input to stop game state updates
+    this.disableInput();
+
+    // Transition to GameOver scene with final score
+    this.scene.start('GameOver', {
+      score: this.gameState.score
+    });
+  }
+
+  private disableInput(): void {
+    // Disable cursors and WASD keys to stop player movement
+    if (this.cursors) {
+      // Phaser doesn't have a direct disable method, so we'll set a flag
+      (this.cursors as any).disabled = true;
+    }
+    if (this.wasdKeys) {
+      Object.values(this.wasdKeys).forEach((key: Phaser.Input.Keyboard.Key) => {
+        (key as any).disabled = true;
+      });
+    }
   }
 
   private collectCoin(coinId: string): void {
@@ -478,9 +511,10 @@ export class GameScene extends Phaser.Scene {
   private updateTimer() {
     this.gameState.time_remaining--;
     if (this.gameState.time_remaining <= 0) {
-      // Time's up - handle game over
+      // Time's up - trigger game over
       this.timerEvent?.destroy();
       this.gameState.time_remaining = 0;
+      this.gameOver();
     }
     // Update UI
     this.updateTimerDisplay();
@@ -634,6 +668,21 @@ export class GameScene extends Phaser.Scene {
         },
         isLevelCompleted: () => {
           // Check if we're currently transitioning to level complete
+          return this.scene.key !== 'GameScene';
+        },
+
+        // Game over commands
+        triggerGameOver: () => {
+          this.gameOver();
+        },
+
+        isGameOver: () => {
+          // Check if game over has been triggered (input disabled)
+          return this.isInputDisabled();
+        },
+
+        getGameOverTriggered: () => {
+          // Check if we're currently transitioning to game over
           return this.scene.key !== 'GameScene';
         }
       }

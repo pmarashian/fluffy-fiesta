@@ -1,5 +1,3 @@
-import { GameState } from '../types/GameState';
-
 // Global type declarations for test seam
 declare global {
   interface Window {
