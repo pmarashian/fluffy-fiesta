@@ -18,6 +18,7 @@ export class GameScene extends Phaser.Scene {
   private player: Phaser.GameObjects.Rectangle | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
+  private coinSound: Phaser.Sound.BaseSound | null = null;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -26,7 +27,7 @@ export class GameScene extends Phaser.Scene {
   preload() {
     // Load assets
     // this.load.image('key', 'path/to/image.png');
-    // this.load.audio('key', 'path/to/audio.mp3');
+    this.load.audio('coinCollect', 'assets/audio/sfx_A_ple_20260125_175645.mp3');
   }
 
   create(data?: any) {
@@ -50,6 +51,9 @@ export class GameScene extends Phaser.Scene {
       const mazeData = generateMaze(this.gameState.maze_seed);
       (this.gameState as any).mazeData = mazeData;
     }
+
+    // Initialize audio
+    this.coinSound = this.sound.add('coinCollect');
 
     // Initialize scene elements
     this.createBackground();
@@ -340,6 +344,13 @@ export class GameScene extends Phaser.Scene {
 
     // Increment score
     this.gameState.score += 1;
+
+    // Play coin collection sound effect (only if sfx_volume > 0)
+    if (this.coinSound && this.settings.sfx_volume > 0) {
+      this.coinSound.play({
+        volume: this.settings.sfx_volume
+      });
+    }
 
     // Remove coin from visual display
     this.removeCoinFromDisplay(coinId);
@@ -761,7 +772,7 @@ export class GameScene extends Phaser.Scene {
         },
 
         // Simulate key press for testing (programmatically trigger movement)
-        simulateKeyPress: (keyName: string, duration: number = 100) => {
+        simulateKeyPress: (keyName: string) => {
           if (!this.player) return false;
 
           const originalPosition = { x: this.gameState.player_position.x, y: this.gameState.player_position.y };
@@ -820,6 +831,45 @@ export class GameScene extends Phaser.Scene {
           }
 
           return false; // Movement blocked
+        },
+
+        // Audio test commands
+        playCoinSound: () => {
+          if (this.coinSound && this.settings.sfx_volume > 0) {
+            this.coinSound.play({
+              volume: this.settings.sfx_volume
+            });
+            return true;
+          }
+          return false;
+        },
+
+        getSfxVolume: () => {
+          return this.settings.sfx_volume;
+        },
+
+        setSfxVolume: (volume: number) => {
+          this.settings.sfx_volume = Math.max(0, Math.min(1, volume));
+        },
+
+        isCoinSoundLoaded: () => {
+          return this.coinSound !== null;
+        },
+
+        getCoinSoundState: () => {
+          if (!this.coinSound) return null;
+          return {
+            isPlaying: this.coinSound.isPlaying,
+            volume: (this.coinSound as any).volume,
+            key: this.coinSound.key
+          };
+        },
+
+        triggerCoinCollection: (coinId?: string) => {
+          // Use a default coin ID if not provided
+          const testCoinId = coinId || 'test-coin-0';
+          this.collectCoin(testCoinId);
+          return true;
         }
       }
     };

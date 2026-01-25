@@ -1,5 +1,5 @@
 import { loadSettings, saveSettings } from '../utils/settingsStorage';
-import { Settings } from '../types/Settings';
+import { Settings as SettingsType } from '../types/Settings';
 
 // Global type declarations for test seam
 declare global {
@@ -9,7 +9,7 @@ declare global {
 }
 
 export class Settings extends Phaser.Scene {
-  private settings: Settings;
+  private settings!: SettingsType;
   private musicSlider: any = null;
   private sfxSlider: any = null;
   private musicValueText: Phaser.GameObjects.Text | null = null;
@@ -86,7 +86,6 @@ export class Settings extends Phaser.Scene {
 
   private createVolumeControls(startX: number, startY: number) {
     const sliderWidth = 200;
-    const sliderHeight = 20;
     const spacing = 60;
 
     // Music Volume Slider
@@ -94,7 +93,6 @@ export class Settings extends Phaser.Scene {
       startX,
       startY,
       sliderWidth,
-      sliderHeight,
       'Music Volume',
       this.settings.music_volume,
       (value: number) => {
@@ -109,7 +107,6 @@ export class Settings extends Phaser.Scene {
       startX,
       startY + spacing,
       sliderWidth,
-      sliderHeight,
       'SFX Volume',
       this.settings.sfx_volume,
       (value: number) => {
@@ -213,12 +210,13 @@ export class Settings extends Phaser.Scene {
     x: number,
     y: number,
     width: number,
-    height: number,
     label: string,
     initialValue: number,
     onChange: (value: number) => void,
     type: 'music' | 'sfx'
   ) {
+    const sliderHeight = 20; // Define slider height constant
+
     // Label text
     this.add.text(x - width / 2 - 10, y, label, {
       fontSize: '14px',
@@ -227,16 +225,16 @@ export class Settings extends Phaser.Scene {
     }).setOrigin(1, 0.5);
 
     // Slider track
-    const track = this.add.rectangle(x, y, width, height, 0x64748B);
+    const track = this.add.rectangle(x, y, width, sliderHeight, 0x64748B);
     track.setStrokeStyle(1, 0x94A3B8);
 
     // Slider fill (initial)
     const fillWidth = width * initialValue;
-    const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, height, 0x0EA5A4);
+    const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, sliderHeight, 0x0EA5A4);
 
     // Slider handle
     const handleX = x - width / 2 + (width * initialValue);
-    const handle = this.add.circle(handleX, y, 12, 0xE6EEF6);
+    const handle = this.add.circle(handleX, y, 12, 0xE6EEF6) as any;
     handle.setStrokeStyle(2, 0x64748B);
     handle.setInteractive({ useHandCursor: true });
 
@@ -265,7 +263,7 @@ export class Settings extends Phaser.Scene {
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (isDragging && pointer.isDown) {
-        this.updateSliderValue(pointer.x, x, width, height, fill, handle, valueText, onChange);
+        this.updateSliderValue(pointer.x, x, width, fill, handle, valueText, onChange);
       }
     });
 
@@ -276,7 +274,7 @@ export class Settings extends Phaser.Scene {
     // Click on track to set value
     track.setInteractive();
     track.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      this.updateSliderValue(pointer.x, x, width, height, fill, handle, valueText, onChange);
+      this.updateSliderValue(pointer.x, x, width, fill, handle, valueText, onChange);
     });
   }
 
@@ -284,9 +282,8 @@ export class Settings extends Phaser.Scene {
     pointerX: number,
     sliderX: number,
     sliderWidth: number,
-    sliderHeight: number,
     fill: Phaser.GameObjects.Rectangle,
-    handle: Phaser.GameObjects.Circle,
+    handle: any,
     valueText: Phaser.GameObjects.Text,
     onChange: (value: number) => void
   ) {
