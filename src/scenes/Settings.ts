@@ -14,6 +14,7 @@ export class Settings extends Phaser.Scene {
   private sfxSlider: any = null;
   private musicValueText: Phaser.GameObjects.Text | null = null;
   private sfxValueText: Phaser.GameObjects.Text | null = null;
+  private controlSchemeToggle: any = null;
 
   constructor() {
     super({ key: 'Settings' });
@@ -35,7 +36,7 @@ export class Settings extends Phaser.Scene {
 
     // Create modal background
     const modalWidth = 500;
-    const modalHeight = 400;
+    const modalHeight = 480;
     const modalX = width / 2;
     const modalY = height / 2;
 
@@ -53,8 +54,11 @@ export class Settings extends Phaser.Scene {
     // Create volume controls
     this.createVolumeControls(modalX, modalY - modalHeight / 2 + 80);
 
+    // Create control scheme toggle
+    this.createControlSchemeToggle(modalX, modalY - modalHeight / 2 + 140);
+
     // Create back button
-    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 40, 'Back', {
+    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 50, 'Back', {
       fontSize: '18px',
       color: '#94A3B8',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
@@ -114,6 +118,95 @@ export class Settings extends Phaser.Scene {
       },
       'sfx'
     );
+  }
+
+  private createControlSchemeToggle(startX: number, startY: number) {
+    const buttonWidth = 120;
+    const buttonHeight = 30;
+    const spacing = 10;
+
+    // Label text
+    this.add.text(startX - buttonWidth, startY, 'Control Scheme', {
+      fontSize: '14px',
+      color: '#E6EEF6',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
+    }).setOrigin(1, 0.5);
+
+    // WASD button
+    const wasdButton = this.add.text(startX - spacing / 2 - buttonWidth / 2, startY, 'WASD', {
+      fontSize: '12px',
+      color: this.settings.control_scheme === 'wasd' ? '#ffffff' : '#64748B',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
+    }).setOrigin(0.5);
+
+    wasdButton.setInteractive({ useHandCursor: true });
+
+    // Arrow Keys button
+    const arrowsButton = this.add.text(startX + spacing / 2 + buttonWidth / 2, startY, 'Arrow Keys', {
+      fontSize: '12px',
+      color: this.settings.control_scheme === 'arrows' ? '#ffffff' : '#64748B',
+      fontFamily: '"Press Start 2P", "Courier New", monospace'
+    }).setOrigin(0.5);
+
+    arrowsButton.setInteractive({ useHandCursor: true });
+
+    // Background rectangles for buttons
+    const wasdBg = this.add.rectangle(
+      startX - spacing / 2 - buttonWidth / 2,
+      startY,
+      buttonWidth,
+      buttonHeight,
+      this.settings.control_scheme === 'wasd' ? 0x0EA5A4 : 0x64748B,
+      0.8
+    ).setStrokeStyle(2, 0x94A3B8);
+
+    const arrowsBg = this.add.rectangle(
+      startX + spacing / 2 + buttonWidth / 2,
+      startY,
+      buttonWidth,
+      buttonHeight,
+      this.settings.control_scheme === 'arrows' ? 0x0EA5A4 : 0x64748B,
+      0.8
+    ).setStrokeStyle(2, 0x94A3B8);
+
+    // Store reference
+    this.controlSchemeToggle = { wasdButton, arrowsButton, wasdBg, arrowsBg };
+
+    // Add hover effects
+    [wasdButton, arrowsButton].forEach(button => {
+      button.on('pointerover', () => {
+        button.setScale(1.05);
+      });
+
+      button.on('pointerout', () => {
+        button.setScale(1.0);
+      });
+    });
+
+    // Add click handlers
+    wasdButton.on('pointerdown', () => {
+      this.setControlScheme('wasd');
+    });
+
+    arrowsButton.on('pointerdown', () => {
+      this.setControlScheme('arrows');
+    });
+  }
+
+  private setControlScheme(scheme: 'wasd' | 'arrows') {
+    this.settings.control_scheme = scheme;
+    this.saveAndApplySettings();
+
+    // Update button appearances
+    if (this.controlSchemeToggle) {
+      const { wasdButton, arrowsButton, wasdBg, arrowsBg } = this.controlSchemeToggle;
+
+      wasdButton.setColor(scheme === 'wasd' ? '#ffffff' : '#64748B');
+      arrowsButton.setColor(scheme === 'arrows' ? '#ffffff' : '#64748B');
+
+      wasdBg.setFillStyle(scheme === 'wasd' ? 0x0EA5A4 : 0x64748B);
+      arrowsBg.setFillStyle(scheme === 'arrows' ? 0x0EA5A4 : 0x64748B);
+    }
   }
 
   private createVolumeSlider(
@@ -338,6 +431,35 @@ export class Settings extends Phaser.Scene {
         // Check if settings modal is open
         isSettingsModalOpen: () => {
           return this.scene.key === 'Settings';
+        },
+
+        // Control scheme commands
+        getControlScheme: () => {
+          return this.settings.control_scheme;
+        },
+
+        setControlScheme: (scheme: 'wasd' | 'arrows') => {
+          this.setControlScheme(scheme);
+        },
+
+        getWASDButtonColor: () => {
+          return this.controlSchemeToggle?.wasdButton?.style.color || null;
+        },
+
+        getArrowsButtonColor: () => {
+          return this.controlSchemeToggle?.arrowsButton?.style.color || null;
+        },
+
+        clickWASDButton: () => {
+          if (this.controlSchemeToggle?.wasdButton?.input) {
+            this.controlSchemeToggle.wasdButton.emit('pointerdown');
+          }
+        },
+
+        clickArrowsButton: () => {
+          if (this.controlSchemeToggle?.arrowsButton?.input) {
+            this.controlSchemeToggle.arrowsButton.emit('pointerdown');
+          }
         }
       }
     };

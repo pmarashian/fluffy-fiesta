@@ -1,6 +1,8 @@
 import { GameState } from '../types/GameState';
 import { generateMaze } from '../utils/mazeGenerator';
 import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
+import { loadSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
 
 // Global type declarations for test seam
 declare global {
@@ -11,6 +13,7 @@ declare global {
 
 export class GameScene extends Phaser.Scene {
   private gameState!: GameState;
+  private settings!: Settings;
   private timerEvent: Phaser.Time.TimerEvent | null = null;
   private player: Phaser.GameObjects.Rectangle | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
@@ -27,6 +30,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(data?: any) {
+    // Load settings
+    this.settings = loadSettings();
+
     // Initialize game state with defaults if not provided
     this.gameState = data?.gameState || {
       current_level: 1,
@@ -144,11 +150,25 @@ export class GameScene extends Phaser.Scene {
     const gridX = Math.floor((currentX - offsetX) / TILE_SIZE);
     const gridY = Math.floor((currentY - offsetY) / TILE_SIZE);
 
-    // Determine which keys are pressed (support both WASD and arrows)
-    const leftPressed = this.cursors.left.isDown || this.wasdKeys.A.isDown;
-    const rightPressed = this.cursors.right.isDown || this.wasdKeys.D.isDown;
-    const upPressed = this.cursors.up.isDown || this.wasdKeys.W.isDown;
-    const downPressed = this.cursors.down.isDown || this.wasdKeys.S.isDown;
+    // Determine which keys are pressed based on control scheme setting
+    let leftPressed = false;
+    let rightPressed = false;
+    let upPressed = false;
+    let downPressed = false;
+
+    if (this.settings.control_scheme === 'wasd') {
+      // Only use WASD keys
+      leftPressed = this.wasdKeys.A.isDown;
+      rightPressed = this.wasdKeys.D.isDown;
+      upPressed = this.wasdKeys.W.isDown;
+      downPressed = this.wasdKeys.S.isDown;
+    } else {
+      // Only use arrow keys
+      leftPressed = this.cursors.left.isDown;
+      rightPressed = this.cursors.right.isDown;
+      upPressed = this.cursors.up.isDown;
+      downPressed = this.cursors.down.isDown;
+    }
 
     // Calculate movement vector based on priority and validity
     let moveX = 0;
@@ -695,6 +715,111 @@ export class GameScene extends Phaser.Scene {
         getGameOverTriggered: () => {
           // Check if we're currently transitioning to game over
           return this.scene.key !== 'GameScene';
+        },
+
+        // Control scheme commands
+        getControlScheme: () => {
+          return this.settings.control_scheme;
+        },
+
+        // Test movement with specific key presses
+        testKeyPress: (keyName: string) => {
+          let isPressed = false;
+
+          switch (keyName.toLowerCase()) {
+            case 'w':
+              isPressed = this.wasdKeys?.W.isDown || false;
+              break;
+            case 'a':
+              isPressed = this.wasdKeys?.A.isDown || false;
+              break;
+            case 's':
+              isPressed = this.wasdKeys?.S.isDown || false;
+              break;
+            case 'd':
+              isPressed = this.wasdKeys?.D.isDown || false;
+              break;
+            case 'arrowup':
+            case 'uparrow':
+              isPressed = this.cursors?.up.isDown || false;
+              break;
+            case 'arrowdown':
+            case 'downarrow':
+              isPressed = this.cursors?.down.isDown || false;
+              break;
+            case 'arrowleft':
+            case 'leftarrow':
+              isPressed = this.cursors?.left.isDown || false;
+              break;
+            case 'arrowright':
+            case 'rightarrow':
+              isPressed = this.cursors?.right.isDown || false;
+              break;
+          }
+
+          return isPressed;
+        },
+
+        // Simulate key press for testing (programmatically trigger movement)
+        simulateKeyPress: (keyName: string, duration: number = 100) => {
+          if (!this.player) return false;
+
+          const originalPosition = { x: this.gameState.player_position.x, y: this.gameState.player_position.y };
+          const mazeData = (this.gameState as any).mazeData;
+
+          if (!mazeData) return false;
+
+          let targetX = originalPosition.x;
+          let targetY = originalPosition.y;
+
+          // Determine movement based on key and control scheme
+          if (this.settings.control_scheme === 'wasd') {
+            switch (keyName.toLowerCase()) {
+              case 'w': targetY = originalPosition.y - 1; break;
+              case 's': targetY = originalPosition.y + 1; break;
+              case 'a': targetX = originalPosition.x - 1; break;
+              case 'd': targetX = originalPosition.x + 1; break;
+            }
+          } else { // arrows
+            switch (keyName.toLowerCase()) {
+              case 'arrowup':
+              case 'uparrow':
+                targetY = originalPosition.y - 1; break;
+              case 'arrowdown':
+              case 'downarrow':
+                targetY = originalPosition.y + 1; break;
+              case 'arrowleft':
+              case 'leftarrow':
+                targetX = originalPosition.x - 1; break;
+              case 'arrowright':
+              case 'rightarrow':
+                targetX = originalPosition.x + 1; break;
+            }
+          }
+
+          // Check if movement is valid
+          if (this.canMoveTo(targetX, targetY, mazeData)) {
+            // Apply movement
+            const TILE_SIZE = 16;
+            const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+            this.player.x = offsetX + targetX * TILE_SIZE + TILE_SIZE / 2;
+            this.player.y = offsetY + targetY * TILE_SIZE + TILE_SIZE / 2;
+            this.gameState.player_position.x = targetX;
+            this.gameState.player_position.y = targetY;
+
+            // Check for coin collection and exit
+            this.checkCoinCollection(targetX, targetY);
+            this.checkExitReached(targetX, targetY);
+
+            // Update direction indicator
+            const moveX = targetX - originalPosition.x;
+            const moveY = targetY - originalPosition.y;
+            this.updatePlayerDirection(moveX, moveY);
+
+            return true; // Movement successful
+          }
+
+          return false; // Movement blocked
         }
       }
     };
