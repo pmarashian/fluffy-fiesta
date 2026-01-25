@@ -1,3 +1,5 @@
+import { generateMaze } from '../utils/mazeGenerator';
+
 // Global type declarations for test seam
 declare global {
   interface Window {
@@ -82,8 +84,24 @@ export class GameOver extends Phaser.Scene {
   }
 
   private playAgain() {
-    // Start a new game
-    this.scene.start('MainMenu');
+    // Reset game state for restart
+    const freshGameState = {
+      current_level: 1,
+      score: 0,
+      time_remaining: 60,
+      player_position: { x: 1, y: 1 },
+      coins_collected: [],
+      maze_seed: Math.floor(Math.random() * 1000000)
+    };
+
+    // Generate new maze with random seed
+    const freshMazeData = generateMaze(freshGameState.maze_seed);
+
+    // Start new GameScene with fresh state
+    this.scene.start('GameScene', {
+      gameState: freshGameState,
+      mazeData: freshMazeData
+    });
   }
 
   private goToMainMenu() {
@@ -153,6 +171,11 @@ export class GameOver extends Phaser.Scene {
 
         clickMainMenu: () => {
           this.goToMainMenu();
+        },
+
+        // Restart game command for testing
+        restartGame: () => {
+          this.playAgain();
         },
 
         // Get final score for verification
