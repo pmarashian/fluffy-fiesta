@@ -10,6 +10,7 @@ export class GameScene extends Phaser.Scene {
   private TILE_SIZE = 16;
   private player: Phaser.GameObjects.Rectangle;
   private coins: Phaser.GameObjects.Rectangle[] = [];
+  private timerText: Phaser.GameObjects.Text;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -62,15 +63,8 @@ export class GameScene extends Phaser.Scene {
     // Handle player movement
     this.handlePlayerMovement(delta);
 
-    // Update timer display if timer is running
-    if (this.timer && this.gameState.time_remaining > 0) {
-      const centerX = this.cameras.main.width / 2;
-      const centerY = this.cameras.main.height / 2;
-
-      // Update time display (this is a simple implementation - in a real game you'd cache the text object)
-      // For now, we'll just log the remaining time
-      console.log(`Time remaining: ${this.gameState.time_remaining}s`);
-    }
+    // Update timer display continuously for smooth updates
+    this.updateTimerDisplay();
   }
 
   private renderMaze() {
@@ -238,6 +232,9 @@ export class GameScene extends Phaser.Scene {
 
       // Update game state with new position
       this.gameState.player_position = { x: this.player.x, y: this.player.y };
+
+      // Check for coin collection after movement
+      this.checkCoinCollection();
     }
   }
 
@@ -281,6 +278,66 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
+  private checkCoinCollection() {
+    // Get player's bounding box (12x12 pixels)
+    const playerHalfWidth = 6;
+    const playerHalfHeight = 6;
+    const playerBounds = {
+      left: this.player.x - playerHalfWidth,
+      right: this.player.x + playerHalfWidth,
+      top: this.player.y - playerHalfHeight,
+      bottom: this.player.y + playerHalfHeight
+    };
+
+    // Check each coin for overlap with player
+    for (let i = this.coins.length - 1; i >= 0; i--) {
+      const coin = this.coins[i];
+      const coinId = coin.getData('coinId');
+
+      // Skip if coin already collected
+      if (this.gameState.coins_collected.includes(coinId)) {
+        console.warn(`Coin ${coinId} already collected.`);
+        continue;
+      }
+
+      // Get coin bounds (16x16 pixels centered on coin position)
+      const coinBounds = {
+        left: coin.x - 8,
+        right: coin.x + 8,
+        top: coin.y - 8,
+        bottom: coin.y + 8
+      };
+
+      // Check for overlap between player and coin bounding boxes
+      const overlaps = !(playerBounds.right < coinBounds.left ||
+                        playerBounds.left > coinBounds.right ||
+                        playerBounds.bottom < coinBounds.top ||
+                        playerBounds.top > coinBounds.bottom);
+
+      if (overlaps) {
+        // Collect the coin
+        this.collectCoin(coinId);
+      }
+    }
+  }
+
+  private collectCoin(coinId: string) {
+    // Find the coin in the array
+    const coinIndex = this.coins.findIndex(coin => coin.getData('coinId') === coinId);
+
+    if (coinIndex !== -1) {
+      // Remove coin from display
+      this.coins[coinIndex].destroy();
+      this.coins.splice(coinIndex, 1);
+
+      // Update game state
+      this.gameState.coins_collected.push(coinId);
+      this.gameState.score += 1; // Increment score by 1
+
+      console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}`);
+    }
+  }
+
   private createHUD() {
     const centerX = this.cameras.main.width / 2;
     const centerY = this.cameras.main.height / 2;
@@ -300,7 +357,7 @@ export class GameScene extends Phaser.Scene {
       color: '#E6EEF6'
     }).setOrigin(0.5);
 
-    this.add.text(centerX, hudY + 45, `Time: ${this.gameState.time_remaining}s`, {
+    this.timerText = this.add.text(centerX, hudY + 45, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
       fontFamily: '"Press Start 2P", "Courier New", monospace',
       fontSize: '12px',
       color: '#E6EEF6'
@@ -320,6 +377,9 @@ export class GameScene extends Phaser.Scene {
       callback: () => {
         this.gameState.time_remaining--;
 
+        // Update timer display immediately
+        this.updateTimerDisplay();
+
         if (this.gameState.time_remaining <= 0) {
           this.gameState.time_remaining = 0;
           // Timer expired - could trigger game over logic here
@@ -335,6 +395,29 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private formatTime(seconds: number): string {
+    try {
+      // Ensure seconds is a valid number
+      if (typeof seconds !== 'number' || isNaN(seconds) || seconds < 0) {
+        console.error('Timer initialization failed; using default 60s.');
+        seconds = 60;
+      }
+
+      const minutes = Math.floor(seconds / 60);
+      const remainingSeconds = seconds % 60;
+      return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+    } catch (error) {
+      console.error('Timer initialization failed; using default 60s.');
+      return '01:00'; // Default 60 seconds in MM:SS format
+    }
+  }
+
+  private updateTimerDisplay() {
+    if (this.timerText) {
+      this.timerText.setText(`Time: ${this.formatTime(this.gameState.time_remaining)}`);
+    }
+  }
+
   private setupTestSeam() {
     window.__TEST__ = {
       sceneKey: this.scene.key,
@@ -344,14 +427,17 @@ export class GameScene extends Phaser.Scene {
         getGameState: () => this.gameState,
         setTimer: (seconds: number) => {
           this.gameState.time_remaining = seconds;
+          this.updateTimerDisplay();
         },
         triggerGameOver: () => {
           this.gameState.time_remaining = 0;
+          this.updateTimerDisplay();
           if (this.timer) {
             this.timer.destroy();
             this.timer = null;
           }
         },
+        getTimerDisplay: () => this.timerText ? this.timerText.text : null,
         // Player-related commands
         getPlayerPosition: () => ({
           x: this.player.x,
@@ -364,6 +450,8 @@ export class GameScene extends Phaser.Scene {
             this.player.x = x;
             this.player.y = y;
             this.gameState.player_position = { x, y };
+            // Check for coin collection after moving
+            this.checkCoinCollection();
           }
         },
         // Coin-related commands
@@ -374,14 +462,7 @@ export class GameScene extends Phaser.Scene {
           id: coin.getData('coinId')
         })),
         collectCoin: (id: string) => {
-          const coinIndex = this.coins.findIndex(coin => coin.getData('coinId') === id);
-          if (coinIndex !== -1) {
-            this.coins[coinIndex].destroy();
-            this.coins.splice(coinIndex, 1);
-            this.gameState.coins_collected.push(id);
-            this.gameState.score += 10; // Add points for collecting coin
-            console.log(`Coin ${id} collected! Score: ${this.gameState.score}`);
-          }
+          this.collectCoin(id);
         }
       }
     };
