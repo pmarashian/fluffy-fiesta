@@ -5,6 +5,8 @@ declare global {
   }
 }
 
+import { getHighScores } from '../utils/highScoreStorage';
+
 export class LevelComplete extends Phaser.Scene {
   private finalScore: number = 0;
 
@@ -156,7 +158,25 @@ export class LevelComplete extends Phaser.Scene {
         },
 
         // Get final score for verification
-        getFinalScore: () => this.finalScore
+        getFinalScore: () => this.finalScore,
+
+        // High score verification commands
+        getHighScores: () => getHighScores(),
+        isScoreHighScore: () => {
+          const highScores = getHighScores();
+          return highScores.some(score => score.score === this.finalScore);
+        },
+        getLatestHighScore: () => {
+          const highScores = getHighScores();
+          return highScores.length > 0 ? highScores[0] : null;
+        },
+        wasScoreJustSaved: () => {
+          const highScores = getHighScores();
+          // Check if the most recent high score matches our final score
+          // This is a heuristic - in a real app you'd track the save operation
+          const latestScore = highScores.length > 0 ? highScores[0] : null;
+          return latestScore && latestScore.score === this.finalScore;
+        }
       }
     };
   }

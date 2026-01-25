@@ -1,5 +1,6 @@
 import { GameState } from '../types/GameState';
 import { generateMaze } from '../utils/mazeGenerator';
+import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
 
 // Global type declarations for test seam
 declare global {
@@ -260,6 +261,16 @@ export class GameScene extends Phaser.Scene {
     if (this.timerEvent) {
       this.timerEvent.destroy();
       this.timerEvent = null;
+    }
+
+    // Check if this is a new high score
+    const existingHighScores = getHighScores();
+    const isNewHighScore = existingHighScores.length === 0 ||
+      this.gameState.score > existingHighScores[0].score;
+
+    // If it's a new high score, save it to localStorage
+    if (isNewHighScore) {
+      saveHighScore(this.gameState.score, this.gameState.current_level);
     }
 
     // Transition to LevelComplete scene with final score
