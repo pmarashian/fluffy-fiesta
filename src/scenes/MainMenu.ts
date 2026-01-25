@@ -63,9 +63,12 @@ export class MainMenu extends Phaser.Scene {
         button.on('pointerdown', () => {
           this.startGame();
         });
+      } else if (config.text === 'High Scores') {
+        button.on('pointerdown', () => {
+          this.showHighScores();
+        });
       }
       // Other buttons can be handled later
-      // else if (config.text === 'High Scores') { ... }
       // else if (config.text === 'Settings') { ... }
       // else if (config.text === 'Quit') { ... }
 
@@ -95,6 +98,12 @@ export class MainMenu extends Phaser.Scene {
       gameState: gameState,
       mazeData: mazeData
     });
+  }
+
+  private showHighScores() {
+    // Pause MainMenu scene and launch HighScores scene as overlay
+    this.scene.pause();
+    this.scene.launch('HighScores');
   }
 
   private setupTestSeam() {
@@ -137,6 +146,11 @@ export class MainMenu extends Phaser.Scene {
         // Add command to trigger start game for testing
         clickStartGame: () => {
           this.startGame();
+        },
+
+        // Add command to trigger high scores modal for testing
+        clickHighScores: () => {
+          this.showHighScores();
         },
 
         // Add command to verify scene transition
