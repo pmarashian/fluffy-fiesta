@@ -11,6 +11,7 @@ export class GameScene extends Phaser.Scene {
   private player: Phaser.GameObjects.Rectangle;
   private coins: Phaser.GameObjects.Rectangle[] = [];
   private timerText: Phaser.GameObjects.Text;
+  private coinCounterText: Phaser.GameObjects.Text;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -65,6 +66,9 @@ export class GameScene extends Phaser.Scene {
 
     // Update timer display continuously for smooth updates
     this.updateTimerDisplay();
+
+    // Update coin counter display
+    this.updateCoinCounterDisplay();
   }
 
   private renderMaze() {
@@ -334,40 +338,49 @@ export class GameScene extends Phaser.Scene {
       this.gameState.coins_collected.push(coinId);
       this.gameState.score += 1; // Increment score by 1
 
+      // Update coin counter display immediately
+      this.updateCoinCounterDisplay();
+
       console.log(`Coin ${coinId} collected! Score: ${this.gameState.score}`);
     }
   }
 
   private createHUD() {
-    const centerX = this.cameras.main.width / 2;
-    const centerY = this.cameras.main.height / 2;
+    try {
+      // HUD dimensions and positioning
+      const hudHeight = 32;
+      const hudY = 8;
+      const padding = 8;
+      const hudWidth = this.cameras.main.width - 16; // Full width minus margins
 
-    // Add HUD elements positioned above the maze
-    const hudY = 30;
+      // Create HUD background with required styling
+      const hudBg = this.add.graphics();
+      hudBg.fillStyle(0x1E293B, 0.8); // #1E293B with 80% opacity
+      hudBg.fillRoundedRect(8, hudY, hudWidth, hudHeight, 4); // 4px rounded corners
+      hudBg.setDepth(100);
 
-    this.add.text(centerX, hudY, 'PixelMaze', {
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontSize: '20px',
-      color: '#E6EEF6'
-    }).setOrigin(0.5);
+      // Timer display on the left
+      const leftX = 8 + padding; // Left margin + padding
+      this.timerText = this.add.text(leftX, hudY + padding, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '12px',
+        color: '#E6EEF6'
+      }).setOrigin(0, 0);
+      this.timerText.setDepth(101);
 
-    this.add.text(centerX, hudY + 25, `Level: ${this.gameState.current_level}`, {
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontSize: '12px',
-      color: '#E6EEF6'
-    }).setOrigin(0.5);
+      // Coin counter on the right
+      const rightX = this.cameras.main.width - 8 - padding; // Right margin - padding
+      this.coinCounterText = this.add.text(rightX, hudY + padding, `Coins: ${this.gameState.coins_collected.length}`, {
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        fontSize: '12px',
+        color: '#FBBF24' // Gold color
+      }).setOrigin(1, 0); // Align to right edge
+      this.coinCounterText.setDepth(101);
 
-    this.timerText = this.add.text(centerX, hudY + 45, `Time: ${this.formatTime(this.gameState.time_remaining)}`, {
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontSize: '12px',
-      color: '#E6EEF6'
-    }).setOrigin(0.5);
-
-    this.add.text(centerX, hudY + 65, `Score: ${this.gameState.score}`, {
-      fontFamily: '"Press Start 2P", "Courier New", monospace',
-      fontSize: '12px',
-      color: '#E6EEF6'
-    }).setOrigin(0.5);
+    } catch (error) {
+      console.error('HUD rendering failed.');
+      // Continue game execution even if HUD fails
+    }
   }
 
   private setupTimer() {
@@ -415,6 +428,19 @@ export class GameScene extends Phaser.Scene {
   private updateTimerDisplay() {
     if (this.timerText) {
       this.timerText.setText(`Time: ${this.formatTime(this.gameState.time_remaining)}`);
+
+      // Change color to red when less than 10 seconds remaining
+      if (this.gameState.time_remaining < 10) {
+        this.timerText.setColor('#EF4444'); // Red color
+      } else {
+        this.timerText.setColor('#E6EEF6'); // White color
+      }
+    }
+  }
+
+  private updateCoinCounterDisplay() {
+    if (this.coinCounterText) {
+      this.coinCounterText.setText(`Coins: ${this.gameState.coins_collected.length}`);
     }
   }
 
@@ -438,6 +464,9 @@ export class GameScene extends Phaser.Scene {
           }
         },
         getTimerDisplay: () => this.timerText ? this.timerText.text : null,
+        getTimerColor: () => this.timerText ? this.timerText.style.color : null,
+        getCoinCountDisplay: () => this.coinCounterText ? this.coinCounterText.text : null,
+        getCoinCountColor: () => this.coinCounterText ? this.coinCounterText.style.color : null,
         // Player-related commands
         getPlayerPosition: () => ({
           x: this.player.x,
