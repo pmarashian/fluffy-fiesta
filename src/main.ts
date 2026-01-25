@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import { MainMenu } from './scenes/MainMenu'
 import { GameScene } from './scenes/GameScene'
+import { LevelComplete } from './scenes/LevelComplete'
 
 // Game configuration
 const config: Phaser.Types.Core.GameConfig = {
@@ -9,7 +10,7 @@ const config: Phaser.Types.Core.GameConfig = {
   height: 600,
   parent: 'game-container',
   backgroundColor: '#2c3e50',
-  scene: [MainMenu, GameScene],
+  scene: [MainMenu, GameScene, LevelComplete],
   physics: {
     default: 'arcade',
     arcade: {

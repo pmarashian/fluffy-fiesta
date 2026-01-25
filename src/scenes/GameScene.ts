@@ -212,6 +212,9 @@ export class GameScene extends Phaser.Scene {
       // Check for coin collection at new position
       this.checkCoinCollection(newGridX, newGridY);
 
+      // Check for exit reached
+      this.checkExitReached(newGridX, newGridY);
+
       // Face direction of movement (simple color change for now)
       this.updatePlayerDirection(moveX, moveY);
     }
@@ -236,6 +239,29 @@ export class GameScene extends Phaser.Scene {
     if (coin) {
       this.collectCoin(coin.id);
     }
+  }
+
+  private checkExitReached(gridX: number, gridY: number): void {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.exit_position) return;
+
+    // Check if player reached the exit position
+    if (gridX === mazeData.exit_position.x && gridY === mazeData.exit_position.y) {
+      this.completeLevel();
+    }
+  }
+
+  private completeLevel(): void {
+    // Stop the timer
+    if (this.timerEvent) {
+      this.timerEvent.destroy();
+      this.timerEvent = null;
+    }
+
+    // Transition to LevelComplete scene with final score
+    this.scene.start('LevelComplete', {
+      score: this.gameState.score
+    });
   }
 
   private collectCoin(coinId: string): void {
@@ -584,6 +610,31 @@ export class GameScene extends Phaser.Scene {
             this.gameState.player_position.x = gridX;
             this.gameState.player_position.y = gridY;
           }
+        },
+
+        // Level completion commands
+        movePlayerToExit: () => {
+          if (mazeData?.exit_position) {
+            const { x, y } = mazeData.exit_position;
+            // Use the public setPlayerPosition command
+            if (this.player && this.canMoveTo(x, y, mazeData)) {
+              const TILE_SIZE = 16;
+              const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+              this.player.x = offsetX + x * TILE_SIZE + TILE_SIZE / 2;
+              this.player.y = offsetY + y * TILE_SIZE + TILE_SIZE / 2;
+              this.gameState.player_position.x = x;
+              this.gameState.player_position.y = y;
+              // Manually trigger exit check since movement doesn't call checkExitReached
+              this.checkExitReached(x, y);
+            }
+          }
+        },
+        triggerLevelComplete: () => {
+          this.completeLevel();
+        },
+        isLevelCompleted: () => {
+          // Check if we're currently transitioning to level complete
+          return this.scene.key !== 'GameScene';
         }
       }
     };
