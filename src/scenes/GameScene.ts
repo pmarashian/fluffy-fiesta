@@ -61,6 +61,9 @@ export class GameScene extends Phaser.Scene {
     const settings = loadSettings();
     this.controlScheme = settings.control_scheme;
 
+    // Always generate a fresh maze seed for new games
+    this.mazeSeed = Math.floor(Math.random() * 1000000);
+
     // Initialize game state with defaults
     this.gameState = {
       current_level: 1,
@@ -74,6 +77,9 @@ export class GameScene extends Phaser.Scene {
     // Generate maze with the seed
     this.mazeData = generateMaze(this.mazeSeed);
     console.log('Maze generated with seed:', this.mazeSeed);
+
+    // Set up camera to show full maze
+    this.setupCamera();
 
     // Render the maze
     this.renderMaze();
@@ -125,18 +131,12 @@ export class GameScene extends Phaser.Scene {
   private renderMaze() {
     const graphics = this.add.graphics();
 
-    // Calculate maze offset to center it on screen
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
-
-    // Render each tile
+    // Render each tile at absolute positions (0, 0 to 336, 336)
     for (let y = 0; y < this.mazeData.height; y++) {
       for (let x = 0; x < this.mazeData.width; x++) {
         const tileType = this.mazeData.grid[y][x];
-        const pixelX = offsetX + x * this.TILE_SIZE;
-        const pixelY = offsetY + y * this.TILE_SIZE;
+        const pixelX = x * this.TILE_SIZE;
+        const pixelY = y * this.TILE_SIZE;
 
         if (tileType === 0) {
           // Wall tile - solid block
@@ -151,14 +151,14 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Mark start position with a different color
-    const startPixelX = offsetX + this.mazeData.start_position.x * this.TILE_SIZE;
-    const startPixelY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE;
+    const startPixelX = this.mazeData.start_position.x * this.TILE_SIZE;
+    const startPixelY = this.mazeData.start_position.y * this.TILE_SIZE;
     graphics.fillStyle(0x0EA5A4); // Teal color for start position
     graphics.fillRect(startPixelX, startPixelY, this.TILE_SIZE, this.TILE_SIZE);
 
     // Mark exit position with a different color
-    const exitPixelX = offsetX + this.mazeData.exit_position.x * this.TILE_SIZE;
-    const exitPixelY = offsetY + this.mazeData.exit_position.y * this.TILE_SIZE;
+    const exitPixelX = this.mazeData.exit_position.x * this.TILE_SIZE;
+    const exitPixelY = this.mazeData.exit_position.y * this.TILE_SIZE;
     graphics.fillStyle(0x16A34A); // Green color for exit position
     graphics.fillRect(exitPixelX, exitPixelY, this.TILE_SIZE, this.TILE_SIZE);
 
@@ -167,17 +167,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private renderCoins() {
-    // Calculate maze offset to center it on screen
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
-
     // Clear any existing coins
     this.coins.forEach(coin => coin.destroy());
     this.coins = [];
 
-    // Render each coin
+    // Render each coin at absolute positions
     for (const coinPosition of this.mazeData.coin_positions) {
       const { x: gridX, y: gridY, id } = coinPosition;
 
@@ -187,8 +181,8 @@ export class GameScene extends Phaser.Scene {
           !(gridX === this.mazeData.exit_position.x && gridY === this.mazeData.exit_position.y)) {
 
         // Center the coin in the tile
-        const coinX = offsetX + gridX * this.TILE_SIZE + this.TILE_SIZE / 2;
-        const coinY = offsetY + gridY * this.TILE_SIZE + this.TILE_SIZE / 2;
+        const coinX = gridX * this.TILE_SIZE + this.TILE_SIZE / 2;
+        const coinY = gridY * this.TILE_SIZE + this.TILE_SIZE / 2;
 
         // Create 16x16 coin sprite (using rectangle for now)
         const coin = this.add.rectangle(coinX, coinY, 16, 16, 0xF59E0B); // Yellow color for coins
@@ -202,15 +196,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createPlayer() {
-    // Calculate maze offset to center it on screen
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
-
-    // Position player at start position (center of tile)
-    const playerX = offsetX + this.mazeData.start_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
-    const playerY = offsetY + this.mazeData.start_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+    // Position player at start position (center of tile) in absolute coordinates
+    const playerX = this.mazeData.start_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const playerY = this.mazeData.start_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
 
     // Create player as a colored rectangle
     this.player = this.add.rectangle(playerX, playerY, 12, 12, 0xF59E0B); // Orange color
@@ -320,12 +308,6 @@ export class GameScene extends Phaser.Scene {
   }
 
   private isValidPosition(x: number, y: number): boolean {
-    // Calculate maze offset to center it on screen
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
-
     // Player bounds: 12x12 pixels, so half-size is 6
     const playerHalfWidth = 6;
     const playerHalfHeight = 6;
@@ -340,9 +322,9 @@ export class GameScene extends Phaser.Scene {
 
     // Check each corner
     for (const corner of corners) {
-      // Convert pixel position to grid coordinates
-      const gridX = Math.floor((corner.x - offsetX) / this.TILE_SIZE);
-      const gridY = Math.floor((corner.y - offsetY) / this.TILE_SIZE);
+      // Convert pixel position to grid coordinates (no offset needed)
+      const gridX = Math.floor(corner.x / this.TILE_SIZE);
+      const gridY = Math.floor(corner.y / this.TILE_SIZE);
 
       // Check bounds
       if (gridX < 0 || gridX >= this.mazeData.width || gridY < 0 || gridY >= this.mazeData.height) {
@@ -403,15 +385,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private checkExitCollision() {
-    // Calculate maze offset to center it on screen
-    const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-    const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-    const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
-
-    // Get player's current grid position
-    const gridX = Math.floor((this.player.x - offsetX) / this.TILE_SIZE);
-    const gridY = Math.floor((this.player.y - offsetY) / this.TILE_SIZE);
+    // Get player's current grid position (no offset needed)
+    const gridX = Math.floor(this.player.x / this.TILE_SIZE);
+    const gridY = Math.floor(this.player.y / this.TILE_SIZE);
 
     // Check if player is on the exit tile
     if (gridX === this.mazeData.exit_position.x && gridY === this.mazeData.exit_position.y) {
@@ -810,8 +786,8 @@ export class GameScene extends Phaser.Scene {
         getPlayerPosition: () => ({
           x: this.player.x,
           y: this.player.y,
-          gridX: Math.floor((this.player.x - ((this.cameras.main.width - this.mazeData.width * this.TILE_SIZE) / 2)) / this.TILE_SIZE),
-          gridY: Math.floor((this.player.y - ((this.cameras.main.height - this.mazeData.height * this.TILE_SIZE) / 2)) / this.TILE_SIZE)
+          gridX: Math.floor(this.player.x / this.TILE_SIZE),
+          gridY: Math.floor(this.player.y / this.TILE_SIZE)
         }),
         movePlayerTo: (x: number, y: number) => {
           if (this.isValidPosition(x, y)) {
@@ -872,13 +848,8 @@ export class GameScene extends Phaser.Scene {
         getBackgroundMusicPlaying: () => this.backgroundMusic ? this.backgroundMusic.isPlaying : false,
         // Level completion commands
         movePlayerToExit: () => {
-          const mazePixelWidth = this.mazeData.width * this.TILE_SIZE;
-          const mazePixelHeight = this.mazeData.height * this.TILE_SIZE;
-          const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
-          const offsetY = (this.cameras.main.height - mazePixelHeight) / 2;
-
-          const exitX = offsetX + this.mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
-          const exitY = offsetY + this.mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+          const exitX = this.mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+          const exitY = this.mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
 
           this.player.x = exitX;
           this.player.y = exitY;
@@ -1031,6 +1002,33 @@ export class GameScene extends Phaser.Scene {
         }
       }
     };
+  }
+
+  private setupCamera() {
+    // Calculate maze dimensions in pixels
+    const mazeWidth = this.mazeData.width * this.TILE_SIZE; // 21 * 16 = 336
+    const mazeHeight = this.mazeData.height * this.TILE_SIZE; // 21 * 16 = 336
+
+    // Set camera bounds to the full maze area (0, 0, 336, 336)
+    this.cameras.main.setBounds(0, 0, mazeWidth, mazeHeight);
+
+    // Center the camera on the maze
+    this.cameras.main.centerOn(mazeWidth / 2, mazeHeight / 2);
+
+    // Check if viewport is too small and needs scaling
+    const viewportWidth = this.cameras.main.width;
+    const viewportHeight = this.cameras.main.height;
+
+    // Calculate scale factors to fit maze in viewport
+    const scaleX = viewportWidth / mazeWidth;
+    const scaleY = viewportHeight / mazeHeight;
+    const scale = Math.min(scaleX, scaleY); // Use smaller scale to maintain aspect ratio
+
+    // If scale is less than 1, viewport is too small - apply scaling
+    if (scale < 1) {
+      this.cameras.main.setZoom(scale);
+      console.warn('Viewport too small; scaling maze to fit.');
+    }
   }
 
   private setupAudio() {
