@@ -1,5 +1,12 @@
 import { generateMaze } from '../utils/mazeGenerator';
 
+// Global type declarations for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
+
 export class MainMenu extends Phaser.Scene {
   constructor() {
     super({ key: 'MainMenu' });
@@ -14,7 +21,7 @@ export class MainMenu extends Phaser.Scene {
     const { width, height } = this.cameras.main;
 
     // Create title
-    const title = this.add.text(width / 2, height * 0.3, 'PixelMaze', {
+    this.add.text(width / 2, height * 0.3, 'PixelMaze', {
       fontSize: '32px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace',

@@ -1,8 +1,15 @@
 import { GameState } from '../types/GameState';
 import { generateMaze } from '../utils/mazeGenerator';
 
+// Global type declarations for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
+
 export class GameScene extends Phaser.Scene {
-  private gameState: GameState;
+  private gameState!: GameState;
   private timerEvent: Phaser.Time.TimerEvent | null = null;
   private player: Phaser.GameObjects.Rectangle | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
@@ -50,7 +57,7 @@ export class GameScene extends Phaser.Scene {
     this.setupTestSeam();
   }
 
-  update(time: number, delta: number) {
+  update(_time: number, delta: number) {
     // Game loop
     if (this.player) {
       this.handlePlayerMovement(delta);
@@ -99,6 +106,19 @@ export class GameScene extends Phaser.Scene {
       S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
       D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
     };
+
+    // Add global keydown listener for unknown keys
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+
+      // Define known movement keys
+      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+
+      // Check if this is an unknown key
+      if (!knownKeys.includes(key)) {
+        console.warn(`Unknown input key: ${key}`);
+      }
+    });
   }
 
   private handlePlayerMovement(delta: number) {
@@ -109,7 +129,6 @@ export class GameScene extends Phaser.Scene {
 
     const TILE_SIZE = 16;
     const PLAYER_SPEED = 100; // pixels per second
-    const PLAYER_SIZE = 12; // player sprite size
 
     // Get current player position in pixels
     const currentX = this.player.x;
@@ -148,7 +167,7 @@ export class GameScene extends Phaser.Scene {
         moveY = -PLAYER_SPEED * (delta / 1000);
       }
     } else if (downPressed && !upPressed) {
-      if (this.canMoveTo(gridX, gridY, mazeData)) {
+      if (this.canMoveTo(gridX, gridY + 1, mazeData)) {
         moveY = PLAYER_SPEED * (delta / 1000);
       }
     }
