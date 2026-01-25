@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { loadSettings, saveSettings } from '../settingsStorage';
 
 // Mock console.warn to avoid test output pollution
@@ -141,7 +141,7 @@ describe('settingsStorage', () => {
       const settings = {
         music_volume: 0.5,
         sfx_volume: 0.9,
-        control_scheme: 'arrows'
+        control_scheme: 'arrows' as const
       };
 
       saveSettings(settings);
@@ -162,7 +162,7 @@ describe('settingsStorage', () => {
       const settings = {
         music_volume: 0.5,
         sfx_volume: 0.9,
-        control_scheme: 'arrows'
+        control_scheme: 'arrows' as const
       };
 
       saveSettings(settings);
