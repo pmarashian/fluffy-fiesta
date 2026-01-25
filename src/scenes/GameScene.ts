@@ -75,8 +75,19 @@ export class GameScene extends Phaser.Scene {
     };
 
     // Generate maze with the seed
-    this.mazeData = generateMaze(this.mazeSeed);
-    console.log('Maze generated with seed:', this.mazeSeed);
+    try {
+      // Check for test mode maze failure injection
+      if ((window as any).__TEST_MAZE_FAILURE__) {
+        throw new Error('Test mode: Forced maze generation failure');
+      }
+      this.mazeData = generateMaze(this.mazeSeed);
+      console.log('Maze generated with seed:', this.mazeSeed);
+    } catch (error) {
+      console.error('Maze generation failed:', error);
+      // Create a simple fallback maze - a straight path from start to exit
+      this.mazeData = this.createFallbackMaze();
+      console.log('Using fallback maze due to generation failure');
+    }
 
     // Set up camera to show full maze
     this.setupCamera();
@@ -992,6 +1003,31 @@ export class GameScene extends Phaser.Scene {
             current_level: this.gameState.current_level
           };
         },
+        // Maze generation testing commands
+        forceMazeGenerationFailure: (enabled: boolean) => {
+          // Set a global flag to force maze generation failures for testing
+          (window as any).__TEST_MAZE_FAILURE__ = enabled;
+        },
+        getMazeGenerationFailureMode: () => {
+          return !!(window as any).__TEST_MAZE_FAILURE__;
+        },
+        regenerateMaze: () => {
+          // Force regeneration of maze with current seed
+          try {
+            // Check for test mode maze failure injection
+            if ((window as any).__TEST_MAZE_FAILURE__) {
+              throw new Error('Test mode: Forced maze regeneration failure');
+            }
+            this.mazeData = generateMaze(this.mazeSeed);
+            this.renderMaze();
+            console.log('Maze regenerated with seed:', this.mazeSeed);
+          } catch (error) {
+            console.error('Maze regeneration failed:', error);
+            this.mazeData = this.createFallbackMaze();
+            this.renderMaze();
+            console.log('Using fallback maze after regeneration failure');
+          }
+        },
         verifyNewMazeGenerated: () => {
           // Check if maze data exists and has different seed
           return {
@@ -1001,6 +1037,62 @@ export class GameScene extends Phaser.Scene {
           };
         }
       }
+    };
+  }
+
+  private createFallbackMaze(): MazeData {
+    const MAZE_SIZE = 21;
+    const WALL = 0;
+    const FLOOR = 1;
+
+    // Create a grid with all walls
+    const grid: number[][] = Array(MAZE_SIZE).fill(null).map(() =>
+      Array(MAZE_SIZE).fill(WALL)
+    );
+
+    // Create a simple straight path from start to exit
+    const startX = 1;
+    const startY = 1;
+    const exitX = MAZE_SIZE - 2;
+    const exitY = MAZE_SIZE - 2;
+
+    // Create a straight horizontal path
+    for (let x = startX; x <= exitX; x++) {
+      grid[startY][x] = FLOOR;
+    }
+
+    // Create a vertical path to exit
+    for (let y = startY; y <= exitY; y++) {
+      grid[y][exitX] = FLOOR;
+    }
+
+    // Add some basic walls around the path for maze-like appearance
+    // Add walls above and below the horizontal path
+    if (startY > 0) {
+      for (let x = startX; x <= exitX; x++) {
+        grid[startY - 1][x] = WALL;
+      }
+    }
+    if (startY < MAZE_SIZE - 1) {
+      for (let x = startX; x <= exitX; x++) {
+        grid[startY + 1][x] = FLOOR; // Add some floor tiles for variety
+      }
+    }
+
+    // Place minimal coins - just a few along the path
+    const coinPositions = [
+      { x: startX + 2, y: startY, id: 'fallback_coin_0' },
+      { x: startX + 5, y: startY, id: 'fallback_coin_1' },
+      { x: exitX, y: startY + 2, id: 'fallback_coin_2' }
+    ];
+
+    return {
+      grid,
+      width: MAZE_SIZE,
+      height: MAZE_SIZE,
+      coin_positions: coinPositions,
+      exit_position: { x: exitX, y: exitY },
+      start_position: { x: startX, y: startY }
     };
   }
 

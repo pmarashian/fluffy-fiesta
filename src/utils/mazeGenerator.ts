@@ -8,11 +8,11 @@ export interface MazeData {
 }
 
 /**
- * Generates a solvable maze using recursive backtracking algorithm
+ * Internal function to generate a single maze attempt
  * @param seed Optional seed for reproducible maze generation
- * @returns MazeData object with 21x21 grid, guaranteed solvable path from start to exit
+ * @returns MazeData object with generated maze
  */
-export function generateMaze(seed?: number): MazeData {
+function generateMazeAttempt(seed?: number): MazeData {
   const MAZE_SIZE = 21;
   const WALL = 0;
   const FLOOR = 1;
@@ -78,17 +78,81 @@ export function generateMaze(seed?: number): MazeData {
   grid[startY][startX] = FLOOR;
   grid[exitY][exitX] = FLOOR;
 
+  return {
+    grid,
+    width: MAZE_SIZE,
+    height: MAZE_SIZE,
+    coin_positions: [],
+    exit_position: { x: exitX, y: exitY },
+    start_position: { x: startX, y: startY }
+  };
+}
+
+/**
+ * Generates a solvable maze using recursive backtracking algorithm
+ * @param seed Optional seed for reproducible maze generation
+ * @param maxRetries Maximum number of retry attempts (default: 3)
+ * @returns MazeData object with 21x21 grid, guaranteed solvable path from start to exit
+ * @throws Error if maze generation fails after maxRetries attempts
+ */
+export function generateMaze(seed?: number, maxRetries: number = 3): MazeData {
+  // Generate the maze using the attempt function
+  const mazeData = generateMazeAttempt(seed);
+
   // Pathfinding validation using BFS
-  if (!isMazeSolvable(grid, startX, startY, exitX, exitY)) {
-    // If maze is not solvable, regenerate (this is rare but can happen)
-    return generateMaze(seed ? seed + 1 : undefined);
+  if (!isMazeSolvable(mazeData.grid, mazeData.start_position.x, mazeData.start_position.y, mazeData.exit_position.x, mazeData.exit_position.y)) {
+    // If maze is not solvable, retry with new seed up to maxRetries times
+    let currentSeed = seed;
+    let attempts = 1;
+
+    while (attempts < maxRetries) {
+      console.warn('Maze generation retry with new seed.');
+      currentSeed = currentSeed ? currentSeed + attempts : Math.floor(Math.random() * 1000000);
+
+      // Create new maze with different seed
+      const newMaze = generateMazeAttempt(currentSeed);
+      if (isMazeSolvable(newMaze.grid, newMaze.start_position.x, newMaze.start_position.y, newMaze.exit_position.x, newMaze.exit_position.y)) {
+        // Copy the rest of the maze data (coin positions, etc.)
+        return completeMazeData(newMaze, currentSeed);
+      }
+      attempts++;
+    }
+
+    // All retries failed
+    throw new Error(`Maze generation failed after ${maxRetries} attempts. Could not create a solvable maze.`);
+  }
+
+  // Maze is solvable, complete the data
+  return completeMazeData(mazeData, seed);
+}
+
+/**
+ * Completes maze data by adding coin positions
+ * @param mazeData Partial maze data from attempt
+ * @param seed Seed used for generation
+ * @returns Complete MazeData object
+ */
+function completeMazeData(mazeData: { grid: number[][], width: number, height: number, start_position: { x: number; y: number }, exit_position: { x: number; y: number } }, seed?: number): MazeData {
+  const { grid, width, height, start_position, exit_position } = mazeData;
+
+  // Set up random number generator for coin placement
+  let rng: () => number;
+  if (seed !== undefined) {
+    // Simple seeded random number generator
+    let x = Math.sin(seed) * 10000;
+    rng = () => {
+      x = Math.sin(x) * 10000;
+      return x - Math.floor(x);
+    };
+  } else {
+    rng = Math.random;
   }
 
   // Count available floor tiles (excluding start and exit) to determine coin count
   let availableTiles = 0;
-  for (let y = 0; y < MAZE_SIZE; y++) {
-    for (let x = 0; x < MAZE_SIZE; x++) {
-      if (grid[y][x] === FLOOR && !(x === startX && y === startY) && !(x === exitX && y === exitY)) {
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (grid[y][x] === 1 && !(x === start_position.x && y === start_position.y) && !(x === exit_position.x && y === exit_position.y)) {
         availableTiles++;
       }
     }
@@ -98,20 +162,20 @@ export function generateMaze(seed?: number): MazeData {
   const coinCount = Math.max(5, Math.floor(availableTiles * 0.1));
   const coinPositions = placeCoins({
     grid,
-    width: MAZE_SIZE,
-    height: MAZE_SIZE,
+    width,
+    height,
     coin_positions: [],
-    exit_position: { x: exitX, y: exitY },
-    start_position: { x: startX, y: startY }
+    exit_position,
+    start_position
   }, coinCount, rng);
 
   return {
     grid,
-    width: MAZE_SIZE,
-    height: MAZE_SIZE,
+    width,
+    height,
     coin_positions: coinPositions,
-    exit_position: { x: exitX, y: exitY },
-    start_position: { x: startX, y: startY }
+    exit_position,
+    start_position
   };
 }
 
