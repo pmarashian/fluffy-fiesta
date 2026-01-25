@@ -268,6 +268,45 @@ describe('mazeGenerator', () => {
       expect(uniqueIds.size).toBe(ids.length);
     });
   });
+
+  describe('generateMaze error handling', () => {
+    it('should accept maxRetries parameter', () => {
+      // Test that the function accepts the maxRetries parameter without throwing
+      expect(() => {
+        generateMaze(42, 5); // Custom maxRetries value
+      }).not.toThrow();
+    });
+
+    it('should use default maxRetries of 3 when not specified', () => {
+      // Test that calling without maxRetries parameter works (uses default)
+      expect(() => {
+        generateMaze(42); // Should use default maxRetries = 3
+      }).not.toThrow();
+
+      const maze = generateMaze(42);
+      expect(maze).toBeDefined();
+      expect(maze.width).toBe(21);
+    });
+
+    it('should generate valid mazes with different maxRetries values', () => {
+      // Test various maxRetries values
+      for (const maxRetries of [1, 2, 3, 5]) {
+        const maze = generateMaze(42, maxRetries);
+        expect(maze.width).toBe(21);
+        expect(maze.height).toBe(21);
+        expect(maze.start_position).toEqual({ x: 1, y: 1 });
+        expect(maze.exit_position).toEqual({ x: 19, y: 19 });
+      }
+    });
+
+    it('should handle edge case of maxRetries = 0', () => {
+      // Test edge case where maxRetries is 0
+      // This should still work since the first attempt is not counted as a "retry"
+      expect(() => {
+        generateMaze(42, 0);
+      }).not.toThrow();
+    });
+  });
 });
 
 /**
