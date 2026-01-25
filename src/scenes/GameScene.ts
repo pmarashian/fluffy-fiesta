@@ -4,6 +4,9 @@ import { generateMaze } from '../utils/mazeGenerator';
 export class GameScene extends Phaser.Scene {
   private gameState: GameState;
   private timerEvent: Phaser.Time.TimerEvent | null = null;
+  private player: Phaser.GameObjects.Rectangle | null = null;
+  private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
+  private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -37,6 +40,7 @@ export class GameScene extends Phaser.Scene {
     // Initialize scene elements
     this.createBackground();
     this.renderMaze();
+    this.createPlayer();
     this.createUI();
 
     // Set up timer
@@ -46,8 +50,11 @@ export class GameScene extends Phaser.Scene {
     this.setupTestSeam();
   }
 
-  update() {
+  update(time: number, delta: number) {
     // Game loop
+    if (this.player) {
+      this.handlePlayerMovement(delta);
+    }
     // Update game state, check collisions, etc.
   }
 
@@ -55,6 +62,163 @@ export class GameScene extends Phaser.Scene {
     // Create game background
     const { width, height } = this.cameras.main;
     this.add.rectangle(width / 2, height / 2, width, height, 0x1a1a1a);
+  }
+
+  private createPlayer() {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData) return;
+
+    const TILE_SIZE = 16;
+    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
+    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+
+    // Create player sprite at start position
+    const startX = offsetX + mazeData.start_position.x * TILE_SIZE + TILE_SIZE / 2;
+    const startY = offsetY + mazeData.start_position.y * TILE_SIZE + TILE_SIZE / 2;
+
+    // Create a simple colored rectangle as player sprite (12x12 to fit within tile)
+    this.player = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
+    this.player.setStrokeStyle(1, 0xc0392b);
+
+    // Update player position in game state
+    this.gameState.player_position.x = mazeData.start_position.x;
+    this.gameState.player_position.y = mazeData.start_position.y;
+
+    // Set up input
+    this.setupInput();
+  }
+
+  private setupInput() {
+    // Create cursor keys (arrow keys)
+    this.cursors = this.input.keyboard!.createCursorKeys();
+
+    // Create WASD keys
+    this.wasdKeys = {
+      W: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+      A: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+      S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+      D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
+    };
+  }
+
+  private handlePlayerMovement(delta: number) {
+    if (!this.player || !this.cursors || !this.wasdKeys) return;
+
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData) return;
+
+    const TILE_SIZE = 16;
+    const PLAYER_SPEED = 100; // pixels per second
+    const PLAYER_SIZE = 12; // player sprite size
+
+    // Get current player position in pixels
+    const currentX = this.player.x;
+    const currentY = this.player.y;
+
+    // Calculate current grid position
+    const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
+    const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+    const gridX = Math.floor((currentX - offsetX) / TILE_SIZE);
+    const gridY = Math.floor((currentY - offsetY) / TILE_SIZE);
+
+    // Determine which keys are pressed (support both WASD and arrows)
+    const leftPressed = this.cursors.left.isDown || this.wasdKeys.A.isDown;
+    const rightPressed = this.cursors.right.isDown || this.wasdKeys.D.isDown;
+    const upPressed = this.cursors.up.isDown || this.wasdKeys.W.isDown;
+    const downPressed = this.cursors.down.isDown || this.wasdKeys.S.isDown;
+
+    // Calculate movement vector based on priority and validity
+    let moveX = 0;
+    let moveY = 0;
+
+    // Check horizontal movement first (higher priority)
+    if (leftPressed && !rightPressed) {
+      if (this.canMoveTo(gridX - 1, gridY, mazeData)) {
+        moveX = -PLAYER_SPEED * (delta / 1000);
+      }
+    } else if (rightPressed && !leftPressed) {
+      if (this.canMoveTo(gridX + 1, gridY, mazeData)) {
+        moveX = PLAYER_SPEED * (delta / 1000);
+      }
+    }
+
+    // Check vertical movement
+    if (upPressed && !downPressed) {
+      if (this.canMoveTo(gridX, gridY - 1, mazeData)) {
+        moveY = -PLAYER_SPEED * (delta / 1000);
+      }
+    } else if (downPressed && !upPressed) {
+      if (this.canMoveTo(gridX, gridY, mazeData)) {
+        moveY = PLAYER_SPEED * (delta / 1000);
+      }
+    }
+
+    // Handle diagonal movement (both directions must be valid)
+    if (moveX === 0 && moveY === 0) {
+      // Try diagonal if both horizontal and vertical keys are pressed
+      if ((leftPressed || rightPressed) && (upPressed || downPressed)) {
+        const diagX = leftPressed ? -1 : 1;
+        const diagY = upPressed ? -1 : 1;
+
+        if (this.canMoveTo(gridX + diagX, gridY, mazeData) &&
+            this.canMoveTo(gridX, gridY + diagY, mazeData) &&
+            this.canMoveTo(gridX + diagX, gridY + diagY, mazeData)) {
+          moveX = (leftPressed ? -1 : 1) * PLAYER_SPEED * (delta / 1000);
+          moveY = (upPressed ? -1 : 1) * PLAYER_SPEED * (delta / 1000);
+        }
+      }
+    }
+
+    // Apply movement
+    if (moveX !== 0 || moveY !== 0) {
+      this.player.x += moveX;
+      this.player.y += moveY;
+
+      // Update player position in game state (grid coordinates)
+      const newGridX = Math.floor((this.player.x - offsetX) / TILE_SIZE);
+      const newGridY = Math.floor((this.player.y - offsetY) / TILE_SIZE);
+      this.gameState.player_position.x = newGridX;
+      this.gameState.player_position.y = newGridY;
+
+      // Face direction of movement (simple color change for now)
+      this.updatePlayerDirection(moveX, moveY);
+    }
+  }
+
+  private canMoveTo(gridX: number, gridY: number, mazeData: any): boolean {
+    // Check bounds
+    if (gridX < 0 || gridX >= mazeData.width || gridY < 0 || gridY >= mazeData.height) {
+      return false;
+    }
+
+    // Check if tile is a wall (1 = wall, 0 = floor)
+    return mazeData.grid[gridY][gridX] === 0;
+  }
+
+  private updatePlayerDirection(moveX: number, moveY: number) {
+    // Simple direction indication with color changes
+    // This could be enhanced with actual sprite animations later
+    if (!this.player) return;
+
+    // Default color
+    let color = 0xe74c3c; // red
+
+    if (moveX < 0) {
+      color = 0x3498db; // blue for left
+    } else if (moveX > 0) {
+      color = 0xe67e22; // orange for right
+    } else if (moveY < 0) {
+      color = 0x9b59b6; // purple for up
+    } else if (moveY > 0) {
+      color = 0x2ecc71; // green for down
+    }
+
+    // For diagonal, use a different shade
+    if (moveX !== 0 && moveY !== 0) {
+      color = 0xf39c12; // yellow for diagonal
+    }
+
+    this.player.setFillStyle(color);
   }
 
   private createUI() {
@@ -178,7 +342,25 @@ export class GameScene extends Phaser.Scene {
         },
         getStartPosition: () => mazeData?.start_position || null,
         getExitPosition: () => mazeData?.exit_position || null,
-        getCoinPositions: () => mazeData?.coin_positions || []
+        getCoinPositions: () => mazeData?.coin_positions || [],
+        // Player-specific commands
+        getPlayerPosition: () => this.gameState.player_position,
+        getPlayerPixelPosition: () => ({
+          x: this.player?.x || 0,
+          y: this.player?.y || 0
+        }),
+        canPlayerMoveTo: (gridX: number, gridY: number) => this.canMoveTo(gridX, gridY, mazeData),
+        setPlayerPosition: (gridX: number, gridY: number) => {
+          if (this.player && this.canMoveTo(gridX, gridY, mazeData)) {
+            const TILE_SIZE = 16;
+            const offsetX = (this.cameras.main.width - mazeData.width * TILE_SIZE) / 2;
+            const offsetY = (this.cameras.main.height - mazeData.height * TILE_SIZE) / 2;
+            this.player.x = offsetX + gridX * TILE_SIZE + TILE_SIZE / 2;
+            this.player.y = offsetY + gridY * TILE_SIZE + TILE_SIZE / 2;
+            this.gameState.player_position.x = gridX;
+            this.gameState.player_position.y = gridY;
+          }
+        }
       }
     };
   }
