@@ -1,3 +1,5 @@
+import { generateMaze } from '../utils/mazeGenerator';
+
 export class MainMenu extends Phaser.Scene {
   constructor() {
     super({ key: 'MainMenu' });
@@ -49,11 +51,43 @@ export class MainMenu extends Phaser.Scene {
         button.setScale(1.0);
       });
 
+      // Add click handler based on button text
+      if (config.text === 'Start Game') {
+        button.on('pointerdown', () => {
+          this.startGame();
+        });
+      }
+      // Other buttons can be handled later
+      // else if (config.text === 'High Scores') { ... }
+      // else if (config.text === 'Settings') { ... }
+      // else if (config.text === 'Quit') { ... }
+
       buttons.push(button);
     });
 
     // Set up test seam for browser testing
     this.setupTestSeam();
+  }
+
+  private startGame() {
+    // Initialize GameState with defaults
+    const gameState = {
+      current_level: 1,
+      score: 0,
+      time_remaining: 60,
+      player_position: { x: 1, y: 1 },
+      coins_collected: [],
+      maze_seed: Math.floor(Math.random() * 1000000)
+    };
+
+    // Generate maze
+    const mazeData = generateMaze(gameState.maze_seed);
+
+    // Transition to GameScene with initialized state
+    this.scene.start('GameScene', {
+      gameState: gameState,
+      mazeData: mazeData
+    });
   }
 
   private setupTestSeam() {
@@ -91,6 +125,17 @@ export class MainMenu extends Phaser.Scene {
             (child as Phaser.GameObjects.Text).text !== 'PixelMaze'
           ) as Phaser.GameObjects.Text[];
           return buttons.map(button => button.style.color);
+        },
+
+        // Add command to trigger start game for testing
+        clickStartGame: () => {
+          this.startGame();
+        },
+
+        // Add command to verify scene transition
+        verifyGameSceneTransition: () => {
+          // This will be checked after transition
+          return this.scene.key === 'MainMenu'; // Should be false after transition
         }
       }
     };
