@@ -223,7 +223,7 @@ export class GameScene extends Phaser.Scene {
     if (!mazeData || !mazeData.coin_positions) return;
 
     // Find coin at this position
-    const coin = mazeData.coin_positions.find(coin => coin.x === gridX && coin.y === gridY);
+    const coin = mazeData.coin_positions.find((coin: any) => coin.x === gridX && coin.y === gridY);
     if (coin) {
       this.collectCoin(coin.id);
     }
@@ -254,7 +254,7 @@ export class GameScene extends Phaser.Scene {
     if (!mazeData || !mazeData.coin_positions) return;
 
     // Find the coin position
-    const coinPosition = mazeData.coin_positions.find(coin => coin.id === coinId);
+    const coinPosition = mazeData.coin_positions.find((coin: any) => coin.id === coinId);
     if (!coinPosition) return;
 
     const TILE_SIZE = 16;
@@ -311,20 +311,22 @@ export class GameScene extends Phaser.Scene {
       color: '#ffffff'
     });
 
-    this.add.text(10, 30, `Score: ${this.gameState.score}`, {
-      fontSize: '16px',
-      color: '#ffffff'
-    });
-
     // Format initial time as MM:SS
     const minutes = Math.floor(this.gameState.time_remaining / 60);
     const seconds = this.gameState.time_remaining % 60;
     const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
 
-    this.add.text(10, 50, `Time: ${formattedTime}`, {
+    this.add.text(10, 30, `Time: ${formattedTime}`, {
       fontSize: '16px',
       color: '#ffffff'
     });
+
+    // Create coin counter on the right side of HUD
+    const coinText = this.add.text(this.cameras.main.width - 10, 10, `Coins: ${this.gameState.score}`, {
+      fontSize: '16px',
+      color: '#FBBF24'
+    });
+    coinText.setOrigin(1, 0); // Right-align the text
   }
 
   private renderMaze() {
@@ -434,14 +436,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateScoreDisplay() {
-    // Find and update score text
-    const scoreText = this.children.getAll().find(child =>
+    // Find and update coin counter text
+    const coinText = this.children.getAll().find(child =>
       child instanceof Phaser.GameObjects.Text &&
-      (child as Phaser.GameObjects.Text).text.startsWith('Score:')
+      (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
     ) as Phaser.GameObjects.Text;
 
-    if (scoreText) {
-      scoreText.setText(`Score: ${this.gameState.score}`);
+    if (coinText) {
+      coinText.setText(`Coins: ${this.gameState.score}`);
     }
   }
 
@@ -471,6 +473,21 @@ export class GameScene extends Phaser.Scene {
           return timerText ? timerText.text : null;
         },
         getCoinsCollected: () => this.gameState.coins_collected,
+        getCoinCount: () => this.gameState.score,
+        getCoinDisplayText: () => {
+          const coinText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
+          ) as Phaser.GameObjects.Text;
+          return coinText ? coinText.text : null;
+        },
+        getCoinDisplayColor: () => {
+          const coinText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
+          ) as Phaser.GameObjects.Text;
+          return coinText ? coinText.style.color : null;
+        },
         getMazeSeed: () => this.gameState.maze_seed,
         getMazeData: () => mazeData,
         setTimer: (seconds: number) => {
@@ -491,12 +508,11 @@ export class GameScene extends Phaser.Scene {
         getStartPosition: () => mazeData?.start_position || null,
         getExitPosition: () => mazeData?.exit_position || null,
         getCoinPositions: () => mazeData?.coin_positions || [],
-        getCoinCount: () => mazeData?.coin_positions?.length || 0,
         isCoinAt: (gridX: number, gridY: number) => {
-          return mazeData?.coin_positions?.some(coin => coin.x === gridX && coin.y === gridY) || false;
+          return mazeData?.coin_positions?.some((coin: any) => coin.x === gridX && coin.y === gridY) || false;
         },
         collectCoinAt: (gridX: number, gridY: number) => {
-          const coin = mazeData?.coin_positions?.find(coin => coin.x === gridX && coin.y === gridY);
+          const coin = mazeData?.coin_positions?.find((coin: any) => coin.x === gridX && coin.y === gridY);
           if (coin) {
             this.collectCoin(coin.id);
             return true;
