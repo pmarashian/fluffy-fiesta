@@ -1,5 +1,5 @@
 import { GameState } from '../types/GameState';
-import { generateMaze } from '../utils/mazeGenerator';
+import { generateMaze, generateFallbackMaze } from '../utils/mazeGenerator';
 import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
 import { loadSettings } from '../utils/settingsStorage';
 import { Settings } from '../types/Settings';
@@ -15,7 +15,7 @@ export class GameScene extends Phaser.Scene {
   private gameState!: GameState;
   private settings!: Settings;
   private timerEvent: Phaser.Time.TimerEvent | null = null;
-  private player: Phaser.GameObjects.Rectangle | null = null;
+  private player: Phaser.GameObjects.Sprite | Phaser.GameObjects.Rectangle | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
   private coinSound: Phaser.Sound.BaseSound | null = null;
@@ -34,6 +34,23 @@ export class GameScene extends Phaser.Scene {
     this.load.audio('levelWin', 'assets/audio/levelWin.mp3');
     this.load.audio('levelLose', 'assets/audio/levelLose.mp3');
     this.load.audio('backgroundMusic', 'assets/audio/backgroundMusic.mp3');
+
+    // Load player sprite - try to load the generated directional sprites, fallback handled in createPlayer
+    try {
+      this.load.image('playerSouth', 'assets/sprites/player-south.png');
+      this.load.image('playerWest', 'assets/sprites/player-west.png');
+      this.load.image('playerEast', 'assets/sprites/player-east.png');
+      this.load.image('playerNorth', 'assets/sprites/player-north.png');
+    } catch (error) {
+      console.warn('Player sprite load failed; will use placeholder rectangle.');
+    }
+
+    // Load coin sprite - try to load the generated coin sprite, fallback handled in renderCoins
+    try {
+      this.load.image('coin', 'assets/sprites/coin.png');
+    } catch (error) {
+      console.warn('Coin sprite load failed; will use placeholder rectangle.');
+    }
   }
 
   create(data?: any) {
@@ -54,8 +71,17 @@ export class GameScene extends Phaser.Scene {
     if (data?.mazeData) {
       (this.gameState as any).mazeData = data.mazeData;
     } else {
-      const mazeData = generateMaze(this.gameState.maze_seed);
-      (this.gameState as any).mazeData = mazeData;
+      try {
+        const mazeData = generateMaze(this.gameState.maze_seed);
+        (this.gameState as any).mazeData = mazeData;
+      } catch (error) {
+        console.error('Critical maze generation failure:', error);
+        // Generate a basic fallback maze to prevent game crash
+        const fallbackMazeData = generateFallbackMaze();
+        (this.gameState as any).mazeData = fallbackMazeData;
+        // Reset seed to avoid future issues
+        this.gameState.maze_seed = Math.floor(Math.random() * 1000000);
+      }
     }
 
     // Initialize audio
@@ -86,6 +112,9 @@ export class GameScene extends Phaser.Scene {
 
     // Set up test seam
     this.setupTestSeam();
+
+    // Verify canvas centering
+    this.verifyCanvasCentering();
   }
 
   update(_time: number, delta: number) {
@@ -98,6 +127,68 @@ export class GameScene extends Phaser.Scene {
 
   private isInputDisabled(): boolean {
     return (this.cursors as any)?.disabled === true;
+  }
+
+  private verifyCanvasCentering(): void {
+    try {
+      // Get the game canvas element
+      const canvas = this.game.canvas as HTMLCanvasElement;
+      if (!canvas) return;
+
+      // Get viewport dimensions
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+
+      // Get canvas bounding rectangle
+      const rect = canvas.getBoundingClientRect();
+
+      // For centering verification with flexbox:
+      // - When canvas fits: should be centered in viewport
+      // - When canvas is larger: flexbox centers as much as possible (may be at viewport edges)
+      // We consider centering successful if the canvas is positioned reasonably within the viewport
+      const tolerance = 10; // pixels - more lenient for flexbox behavior
+
+      const canvasFitsHorizontally = rect.width <= viewportWidth;
+      const canvasFitsVertically = rect.height <= viewportHeight;
+
+      let centeringFailed = false;
+
+      // Check horizontal positioning
+      if (canvasFitsHorizontally) {
+        // Should be centered horizontally
+        const expectedLeft = (viewportWidth - rect.width) / 2;
+        if (Math.abs(rect.left - expectedLeft) > tolerance) {
+          centeringFailed = true;
+        }
+      } else {
+        // Canvas wider than viewport - flexbox will position it to show as much as possible
+        // This is acceptable centering behavior
+      }
+
+      // Check vertical positioning
+      if (canvasFitsVertically) {
+        // Should be centered vertically
+        const expectedTop = (viewportHeight - rect.height) / 2;
+        if (Math.abs(rect.top - expectedTop) > tolerance) {
+          centeringFailed = true;
+        }
+      } else {
+        // Canvas taller than viewport - flexbox will position it to show as much as possible
+        // This is acceptable centering behavior
+      }
+
+      // Additional check: canvas should not be completely outside viewport bounds
+      if (rect.right < -tolerance || rect.left > viewportWidth + tolerance ||
+          rect.bottom < -tolerance || rect.top > viewportHeight + tolerance) {
+        centeringFailed = true;
+      }
+
+      if (centeringFailed) {
+        console.warn('Game canvas centering failed; using default positioning.');
+      }
+    } catch (error) {
+      console.warn('Game canvas centering failed; using default positioning.');
+    }
   }
 
   private createBackground() {
@@ -117,9 +208,27 @@ export class GameScene extends Phaser.Scene {
     const startX = offsetX + mazeData.start_position.x * TILE_SIZE + TILE_SIZE / 2;
     const startY = offsetY + mazeData.start_position.y * TILE_SIZE + TILE_SIZE / 2;
 
-    // Create a simple colored rectangle as player sprite (12x12 to fit within tile)
-    this.player = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
-    this.player.setStrokeStyle(1, 0xc0392b);
+    // Try to use sprite, fallback to rectangle if sprite not available
+    try {
+      // Check if directional sprites were loaded successfully
+      if (this.textures.exists('playerSouth')) {
+        // Use sprite with directional textures
+        const playerSprite = this.add.sprite(startX, startY, 'playerSouth');
+        // Scale sprite to fit within tile (32px sprite -> 12px display)
+        playerSprite.setScale(12/32);
+        // Set origin to center for proper positioning
+        playerSprite.setOrigin(0.5, 0.5);
+        this.player = playerSprite;
+      } else {
+        throw new Error('Sprites not loaded');
+      }
+    } catch (error) {
+      console.warn('Player sprite generation failed; using placeholder.');
+      // Fallback: Create a simple colored rectangle as player sprite (12x12 to fit within tile)
+      const playerRect = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
+      playerRect.setStrokeStyle(1, 0xc0392b);
+      this.player = playerRect;
+    }
 
     // Update player position in game state
     this.gameState.player_position.x = mazeData.start_position.x;
@@ -141,12 +250,24 @@ export class GameScene extends Phaser.Scene {
       D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
     };
 
+    // Create R key for restart
+    const rKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+    rKey.on('down', () => {
+      this.restartLevel();
+    });
+
+    // Create M key for main menu
+    const mKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.M);
+    mKey.on('down', () => {
+      this.returnToMainMenu();
+    });
+
     // Add global keydown listener for unknown keys
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
 
-      // Define known movement keys
-      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+      // Define known movement keys, restart key, and main menu key
+      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'r', 'm'];
 
       // Check if this is an unknown key
       if (!knownKeys.includes(key)) {
@@ -299,6 +420,112 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private restartLevel(): void {
+    try {
+      // Reset game state (keep current_level unchanged)
+      this.gameState.score = 0;
+      this.gameState.time_remaining = 60;
+      this.gameState.coins_collected = [];
+
+      // Generate new maze with random seed
+      this.gameState.maze_seed = Math.floor(Math.random() * 1000000);
+      try {
+        const mazeData = generateMaze(this.gameState.maze_seed);
+        (this.gameState as any).mazeData = mazeData;
+      } catch (error) {
+        console.error('Maze generation failed during restart:', error);
+        // Generate fallback maze
+        const fallbackMazeData = generateFallbackMaze();
+        (this.gameState as any).mazeData = fallbackMazeData;
+        // Reset seed to avoid future issues
+        this.gameState.maze_seed = Math.floor(Math.random() * 1000000);
+      }
+
+      // Clear existing game objects
+      this.children.removeAll();
+
+      // Reinitialize scene elements
+      this.createBackground();
+      this.renderMaze();
+      this.renderCoins();
+      this.createPlayer();
+      this.createUI();
+
+      // Reset and restart timer
+      if (this.timerEvent) {
+        this.timerEvent.destroy();
+        this.timerEvent = null;
+      }
+      this.setupTimer();
+
+      // Reinitialize audio (stop and restart background music if needed)
+      if (this.backgroundMusic && this.backgroundMusic.isPlaying && this.settings.music_volume > 0) {
+        this.backgroundMusic.stop();
+        this.backgroundMusic.play();
+      }
+
+      // Reinitialize test seam
+      this.setupTestSeam();
+
+      // Reverify canvas centering
+      this.verifyCanvasCentering();
+
+      // Enable input (in case it was disabled)
+      this.enableInput();
+
+    } catch (error) {
+      console.error('Level restart failed; game state may be inconsistent.');
+      console.error('Restart error details:', error);
+    }
+  }
+
+  private returnToMainMenu(): void {
+    try {
+      // Stop and clear the timer
+      if (this.timerEvent) {
+        this.timerEvent.destroy();
+        this.timerEvent = null;
+      }
+
+      // Stop background music if playing
+      if (this.backgroundMusic && this.backgroundMusic.isPlaying) {
+        this.backgroundMusic.stop();
+      }
+
+      // Clear all game objects and sprites
+      this.children.removeAll();
+
+      // Disable input to prevent any further game state updates
+      this.disableInput();
+
+      // Transition to MainMenu scene
+      this.scene.start('MainMenu');
+
+    } catch (error) {
+      console.warn('Return to main menu failed; attempting fallback.');
+      console.error('Main menu transition error details:', error);
+
+      // Fallback: Force transition even if cleanup failed
+      try {
+        this.scene.start('MainMenu');
+      } catch (fallbackError) {
+        console.error('Fallback main menu transition also failed:', fallbackError);
+      }
+    }
+  }
+
+  private enableInput(): void {
+    // Re-enable cursors and WASD keys
+    if (this.cursors) {
+      (this.cursors as any).disabled = false;
+    }
+    if (this.wasdKeys) {
+      Object.values(this.wasdKeys).forEach((key: Phaser.Input.Keyboard.Key) => {
+        (key as any).disabled = false;
+      });
+    }
+  }
+
   private completeLevel(): void {
     // Stop the timer
     if (this.timerEvent) {
@@ -407,43 +634,72 @@ export class GameScene extends Phaser.Scene {
     const pixelX = offsetX + coinPosition.x * TILE_SIZE + TILE_SIZE / 2;
     const pixelY = offsetY + coinPosition.y * TILE_SIZE + TILE_SIZE / 2;
 
-    // Find and remove the coin sprite
-    const coinSprite = this.children.getAll().find(child =>
-      child instanceof Phaser.GameObjects.Rectangle &&
-      child.x === pixelX &&
-      child.y === pixelY &&
-      (child as Phaser.GameObjects.Rectangle).fillColor === 0xf1c40f // gold color
-    ) as Phaser.GameObjects.Rectangle;
+    // Find and remove the coin sprite (could be either sprite or rectangle)
+    const coinObject = this.children.getAll().find(child => {
+      // Check if it's a sprite with coin texture
+      if (child instanceof Phaser.GameObjects.Sprite && child.texture.key === 'coin') {
+        return child.x === pixelX && child.y === pixelY;
+      }
+      // Check if it's a rectangle with gold color (fallback)
+      if (child instanceof Phaser.GameObjects.Rectangle) {
+        return child.x === pixelX &&
+               child.y === pixelY &&
+               (child as Phaser.GameObjects.Rectangle).fillColor === 0xf1c40f; // gold color
+      }
+      return false;
+    });
 
-    if (coinSprite) {
-      coinSprite.destroy();
+    if (coinObject) {
+      coinObject.destroy();
     }
   }
 
   private updatePlayerDirection(moveX: number, moveY: number) {
-    // Simple direction indication with color changes
-    // This could be enhanced with actual sprite animations later
     if (!this.player) return;
 
-    // Default color
-    let color = 0xe74c3c; // red
+    // Check if player is a sprite (has directional textures) or rectangle (fallback)
+    if (this.player instanceof Phaser.GameObjects.Sprite) {
+      // Use directional sprite textures
+      let textureKey = 'playerSouth'; // default: south
 
-    if (moveX < 0) {
-      color = 0x3498db; // blue for left
-    } else if (moveX > 0) {
-      color = 0xe67e22; // orange for right
-    } else if (moveY < 0) {
-      color = 0x9b59b6; // purple for up
-    } else if (moveY > 0) {
-      color = 0x2ecc71; // green for down
+      if (moveX < 0) {
+        textureKey = 'playerWest'; // west
+      } else if (moveX > 0) {
+        textureKey = 'playerEast'; // east
+      } else if (moveY < 0) {
+        textureKey = 'playerNorth'; // north
+      } else if (moveY > 0) {
+        textureKey = 'playerSouth'; // south
+      }
+
+      // For diagonal movement, prioritize horizontal direction
+      if (moveX !== 0 && moveY !== 0) {
+        textureKey = moveX < 0 ? 'playerWest' : 'playerEast'; // west or east for diagonal
+      }
+
+      this.player.setTexture(textureKey);
+    } else {
+      // Fallback: Simple direction indication with color changes for rectangle
+      // Default color
+      let color = 0xe74c3c; // red
+
+      if (moveX < 0) {
+        color = 0x3498db; // blue for left
+      } else if (moveX > 0) {
+        color = 0xe67e22; // orange for right
+      } else if (moveY < 0) {
+        color = 0x9b59b6; // purple for up
+      } else if (moveY > 0) {
+        color = 0x2ecc71; // green for down
+      }
+
+      // For diagonal, use a different shade
+      if (moveX !== 0 && moveY !== 0) {
+        color = 0xf39c12; // yellow for diagonal
+      }
+
+      (this.player as Phaser.GameObjects.Rectangle).setFillStyle(color);
     }
-
-    // For diagonal, use a different shade
-    if (moveX !== 0 && moveY !== 0) {
-      color = 0xf39c12; // yellow for diagonal
-    }
-
-    this.player.setFillStyle(color);
   }
 
   private createUI() {
@@ -472,13 +728,53 @@ export class GameScene extends Phaser.Scene {
       });
       timerText.setDepth(101); // Above HUD background
 
-      // Create coin counter on the right side within HUD
-      const coinText = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
+      // Create coin counter in the middle within HUD
+      const coinText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
         fontSize: '16px',
         color: '#FBBF24'
       });
-      coinText.setOrigin(1, 0); // Right-align the text
+      coinText.setOrigin(0.5, 0); // Center-align the text
       coinText.setDepth(101); // Above HUD background
+
+      // Create main menu button on the right side within HUD
+      const mainMenuButton = this.add.text(HUD_WIDTH - HUD_PADDING - 100, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
+        fontSize: '14px',
+        color: '#10B981'
+      });
+      mainMenuButton.setOrigin(1, 0); // Right-align the text
+      mainMenuButton.setDepth(101); // Above HUD background
+      mainMenuButton.setInteractive({ useHandCursor: true });
+
+      // Add hover effects to main menu button
+      mainMenuButton.on('pointerover', () => {
+        mainMenuButton.setColor('#34D399'); // Lighter green on hover
+      });
+      mainMenuButton.on('pointerout', () => {
+        mainMenuButton.setColor('#10B981'); // Back to original green
+      });
+      mainMenuButton.on('pointerdown', () => {
+        this.returnToMainMenu();
+      });
+
+      // Create restart button on the far right side within HUD
+      const restartButton = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, 'Restart (R)', {
+        fontSize: '14px',
+        color: '#60A5FA'
+      });
+      restartButton.setOrigin(1, 0); // Right-align the text
+      restartButton.setDepth(101); // Above HUD background
+      restartButton.setInteractive({ useHandCursor: true });
+
+      // Add hover effects to restart button
+      restartButton.on('pointerover', () => {
+        restartButton.setColor('#93C5FD'); // Lighter blue on hover
+      });
+      restartButton.on('pointerout', () => {
+        restartButton.setColor('#60A5FA'); // Back to original blue
+      });
+      restartButton.on('pointerdown', () => {
+        this.restartLevel();
+      });
 
       // Store HUD height for maze positioning
       (this as any).hudHeight = HUD_HEIGHT + HUD_Y;
@@ -489,28 +785,45 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number } {
+  private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number; zoom: number } {
     const TILE_SIZE = 16;
-    const mazePixelWidth = mazeData.width * TILE_SIZE;
-    const mazePixelHeight = mazeData.height * TILE_SIZE;
+    const mazePixelWidth = mazeData.width * TILE_SIZE; // 336 pixels
+    const mazePixelHeight = mazeData.height * TILE_SIZE; // 336 pixels
 
-    // Get available game area height (below HUD)
+    // Get actual browser viewport dimensions
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    // Get HUD height in pixels
     const hudHeight = (this as any).hudHeight || 0;
-    const availableHeight = this.cameras.main.height - hudHeight;
 
-    // Center maze horizontally in full width
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    // Calculate available space for maze (viewport minus HUD)
+    const availableWidth = viewportWidth;
+    const availableHeight = viewportHeight - hudHeight;
 
-    // Center maze vertically in the available space below HUD
-    const offsetY = hudHeight + (availableHeight - mazePixelHeight) / 2;
+    // Calculate zoom to fit entire maze within viewport while maintaining aspect ratio
+    const widthRatio = availableWidth / mazePixelWidth;
+    const heightRatio = availableHeight / mazePixelHeight;
+    const zoom = Math.min(widthRatio, heightRatio, 1.0); // Don't zoom in beyond 100%
 
-    // Check for overlap and adjust if necessary
-    if (offsetY < hudHeight) {
-      console.warn('HUD overlap detected; adjusting camera offset.');
-      return { offsetX, offsetY: hudHeight + 8 }; // Add margin below HUD
+    // If zoom is less than 1.0, the viewport is too small
+    if (zoom < 1.0) {
+      console.warn('Viewport too small; scaling maze to fit.');
     }
 
-    return { offsetX, offsetY };
+    // Apply zoom to camera
+    this.cameras.main.setZoom(zoom);
+
+    // Center camera on maze center (maze is positioned at top-left of world coordinates)
+    const mazeCenterX = mazePixelWidth / 2;
+    const mazeCenterY = hudHeight + (mazePixelHeight / 2);
+    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
+
+    // For rendering purposes, maze is positioned at (0, hudHeight) in world coordinates
+    const offsetX = 0;
+    const offsetY = hudHeight;
+
+    return { offsetX, offsetY, zoom };
   }
 
   private renderMaze() {
@@ -520,7 +833,7 @@ export class GameScene extends Phaser.Scene {
     const TILE_SIZE = 16; // 16x16 pixels per tile
     const { grid, width, height, start_position } = mazeData;
 
-    // Get maze offsets accounting for HUD space
+    // Get maze offsets accounting for HUD space and camera zoom
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Render each tile
@@ -561,9 +874,21 @@ export class GameScene extends Phaser.Scene {
       const pixelX = offsetX + coin.x * TILE_SIZE + TILE_SIZE / 2;
       const pixelY = offsetY + coin.y * TILE_SIZE + TILE_SIZE / 2;
 
-      // Create 16x16 coin sprite with gold color
-      this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
-        .setStrokeStyle(1, 0xf39c12);
+      // Try to use coin sprite, fallback to rectangle if sprite not available
+      try {
+        // Check if coin sprite was loaded successfully
+        if (this.textures.exists('coin')) {
+          // Use coin sprite
+          this.add.sprite(pixelX, pixelY, 'coin');
+        } else {
+          throw new Error('Coin sprite not loaded');
+        }
+      } catch (error) {
+        // Fallback: Create a simple gold rectangle as coin sprite (16x16 to match tile size)
+        console.warn('Coin sprite generation failed; using placeholder.');
+        this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
+          .setStrokeStyle(1, 0xf39c12);
+      }
     }
   }
 
@@ -669,6 +994,38 @@ export class GameScene extends Phaser.Scene {
           ) as Phaser.GameObjects.Text;
           return coinText ? coinText.style.color : null;
         },
+
+        // Main menu button test commands
+        getMainMenuButtonText: () => {
+          const mainMenuButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Main Menu')
+          ) as Phaser.GameObjects.Text;
+          return mainMenuButton ? mainMenuButton.text : null;
+        },
+
+        getMainMenuButtonColor: () => {
+          const mainMenuButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Main Menu')
+          ) as Phaser.GameObjects.Text;
+          return mainMenuButton ? mainMenuButton.style.color : null;
+        },
+
+        clickMainMenu: () => {
+          this.returnToMainMenu();
+          return true;
+        },
+
+        returnToMainMenu: () => {
+          this.returnToMainMenu();
+          return true;
+        },
+
+        isMainMenuTransitionPending: () => {
+          // Check if we're in the process of transitioning to main menu
+          return this.scene.key !== 'GameScene';
+        },
         getMazeSeed: () => this.gameState.maze_seed,
         getMazeData: () => mazeData,
         setTimer: (seconds: number) => {
@@ -678,7 +1035,18 @@ export class GameScene extends Phaser.Scene {
         getMazeDimensions: () => ({
           width: mazeData?.width || 0,
           height: mazeData?.height || 0,
-          tileSize: 16
+          tileSize: 16,
+          pixelWidth: (mazeData?.width || 0) * 16,
+          pixelHeight: (mazeData?.height || 0) * 16
+        }),
+        getCameraInfo: () => ({
+          zoom: this.cameras.main.zoom,
+          scrollX: this.cameras.main.scrollX,
+          scrollY: this.cameras.main.scrollY,
+          width: this.cameras.main.width,
+          height: this.cameras.main.height,
+          viewportWidth: this.cameras.main.displayWidth,
+          viewportHeight: this.cameras.main.displayHeight
         }),
         getTileAt: (x: number, y: number) => {
           if (!mazeData || x < 0 || x >= mazeData.width || y < 0 || y >= mazeData.height) {
@@ -719,6 +1087,12 @@ export class GameScene extends Phaser.Scene {
             this.gameState.player_position.x = gridX;
             this.gameState.player_position.y = gridY;
           }
+        },
+
+        // Level restart commands
+        restartLevel: () => {
+          this.restartLevel();
+          return true;
         },
 
         // Level completion commands
@@ -951,6 +1325,42 @@ export class GameScene extends Phaser.Scene {
           return true;
         },
 
+        // Maze generation error testing commands
+        forceMazeFailure: () => {
+          // Temporarily replace generateMaze to force failures for testing
+          if (!(window as any).originalGenerateMaze) {
+            (window as any).originalGenerateMaze = generateMaze;
+          }
+
+          // Replace with a function that always returns unsolvable maze
+          (window as any).generateMaze = () => {
+            const WIDTH = 21;
+            const HEIGHT = 21;
+            const grid: number[][] = [];
+            for (let y = 0; y < HEIGHT; y++) {
+              grid[y] = new Array(WIDTH).fill(1); // All walls - unsolvable
+            }
+            return {
+              grid,
+              width: WIDTH,
+              height: HEIGHT,
+              coin_positions: [],
+              exit_position: { x: 19, y: 19 },
+              start_position: { x: 1, y: 1 }
+            };
+          };
+          return true;
+        },
+
+        restoreMazeGeneration: () => {
+          // Restore original maze generation
+          if ((window as any).originalGenerateMaze) {
+            (window as any).generateMaze = (window as any).originalGenerateMaze;
+            (window as any).originalGenerateMaze = null;
+          }
+          return true;
+        },
+
         // Background music test commands
         playBackgroundMusic: () => {
           if (this.backgroundMusic && this.settings.music_volume > 0) {
@@ -1005,6 +1415,11 @@ export class GameScene extends Phaser.Scene {
     if (this.timerEvent) {
       this.timerEvent.destroy();
       this.timerEvent = null;
+    }
+
+    // Stop background music when leaving the scene
+    if (this.backgroundMusic && this.backgroundMusic.isPlaying) {
+      this.backgroundMusic.stop();
     }
   }
 }
