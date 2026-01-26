@@ -15,7 +15,7 @@ export class GameScene extends Phaser.Scene {
   private gameState!: GameState;
   private settings!: Settings;
   private timerEvent: Phaser.Time.TimerEvent | null = null;
-  private player: Phaser.GameObjects.Rectangle | null = null;
+  private player: Phaser.GameObjects.Sprite | Phaser.GameObjects.Rectangle | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
   private coinSound: Phaser.Sound.BaseSound | null = null;
@@ -43,6 +43,13 @@ export class GameScene extends Phaser.Scene {
       this.load.image('playerNorth', 'assets/sprites/player-north.png');
     } catch (error) {
       console.warn('Player sprite load failed; will use placeholder rectangle.');
+    }
+
+    // Load coin sprite - try to load the generated coin sprite, fallback handled in renderCoins
+    try {
+      this.load.image('coin', 'assets/sprites/coin.png');
+    } catch (error) {
+      console.warn('Coin sprite load failed; will use placeholder rectangle.');
     }
   }
 
@@ -206,19 +213,21 @@ export class GameScene extends Phaser.Scene {
       // Check if directional sprites were loaded successfully
       if (this.textures.exists('playerSouth')) {
         // Use sprite with directional textures
-        this.player = this.add.sprite(startX, startY, 'playerSouth');
+        const playerSprite = this.add.sprite(startX, startY, 'playerSouth');
         // Scale sprite to fit within tile (32px sprite -> 12px display)
-        this.player.setScale(12/32);
+        playerSprite.setScale(12/32);
         // Set origin to center for proper positioning
-        this.player.setOrigin(0.5, 0.5);
+        playerSprite.setOrigin(0.5, 0.5);
+        this.player = playerSprite;
       } else {
         throw new Error('Sprites not loaded');
       }
     } catch (error) {
       console.warn('Player sprite generation failed; using placeholder.');
       // Fallback: Create a simple colored rectangle as player sprite (12x12 to fit within tile)
-      this.player = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
-      this.player.setStrokeStyle(1, 0xc0392b);
+      const playerRect = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
+      playerRect.setStrokeStyle(1, 0xc0392b);
+      this.player = playerRect;
     }
 
     // Update player position in game state
@@ -507,16 +516,23 @@ export class GameScene extends Phaser.Scene {
     const pixelX = offsetX + coinPosition.x * TILE_SIZE + TILE_SIZE / 2;
     const pixelY = offsetY + coinPosition.y * TILE_SIZE + TILE_SIZE / 2;
 
-    // Find and remove the coin sprite
-    const coinSprite = this.children.getAll().find(child =>
-      child instanceof Phaser.GameObjects.Rectangle &&
-      child.x === pixelX &&
-      child.y === pixelY &&
-      (child as Phaser.GameObjects.Rectangle).fillColor === 0xf1c40f // gold color
-    ) as Phaser.GameObjects.Rectangle;
+    // Find and remove the coin sprite (could be either sprite or rectangle)
+    const coinObject = this.children.getAll().find(child => {
+      // Check if it's a sprite with coin texture
+      if (child instanceof Phaser.GameObjects.Sprite && child.texture.key === 'coin') {
+        return child.x === pixelX && child.y === pixelY;
+      }
+      // Check if it's a rectangle with gold color (fallback)
+      if (child instanceof Phaser.GameObjects.Rectangle) {
+        return child.x === pixelX &&
+               child.y === pixelY &&
+               (child as Phaser.GameObjects.Rectangle).fillColor === 0xf1c40f; // gold color
+      }
+      return false;
+    });
 
-    if (coinSprite) {
-      coinSprite.destroy();
+    if (coinObject) {
+      coinObject.destroy();
     }
   }
 
@@ -700,9 +716,21 @@ export class GameScene extends Phaser.Scene {
       const pixelX = offsetX + coin.x * TILE_SIZE + TILE_SIZE / 2;
       const pixelY = offsetY + coin.y * TILE_SIZE + TILE_SIZE / 2;
 
-      // Create 16x16 coin sprite with gold color
-      this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
-        .setStrokeStyle(1, 0xf39c12);
+      // Try to use coin sprite, fallback to rectangle if sprite not available
+      try {
+        // Check if coin sprite was loaded successfully
+        if (this.textures.exists('coin')) {
+          // Use coin sprite
+          this.add.sprite(pixelX, pixelY, 'coin');
+        } else {
+          throw new Error('Coin sprite not loaded');
+        }
+      } catch (error) {
+        // Fallback: Create a simple gold rectangle as coin sprite (16x16 to match tile size)
+        console.warn('Coin sprite generation failed; using placeholder.');
+        this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
+          .setStrokeStyle(1, 0xf39c12);
+      }
     }
   }
 
@@ -1104,7 +1132,6 @@ export class GameScene extends Phaser.Scene {
         // Maze generation error testing commands
         forceMazeFailure: () => {
           // Temporarily replace generateMaze to force failures for testing
-          const originalGenerateMaze = (window as any).originalGenerateMaze || generateMaze;
           if (!(window as any).originalGenerateMaze) {
             (window as any).originalGenerateMaze = generateMaze;
           }
