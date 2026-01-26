@@ -256,12 +256,18 @@ export class GameScene extends Phaser.Scene {
       this.restartLevel();
     });
 
+    // Create M key for main menu
+    const mKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.M);
+    mKey.on('down', () => {
+      this.returnToMainMenu();
+    });
+
     // Add global keydown listener for unknown keys
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
 
-      // Define known movement keys and restart key
-      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'r'];
+      // Define known movement keys, restart key, and main menu key
+      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'r', 'm'];
 
       // Check if this is an unknown key
       if (!knownKeys.includes(key)) {
@@ -470,6 +476,41 @@ export class GameScene extends Phaser.Scene {
     } catch (error) {
       console.error('Level restart failed; game state may be inconsistent.');
       console.error('Restart error details:', error);
+    }
+  }
+
+  private returnToMainMenu(): void {
+    try {
+      // Stop and clear the timer
+      if (this.timerEvent) {
+        this.timerEvent.destroy();
+        this.timerEvent = null;
+      }
+
+      // Stop background music if playing
+      if (this.backgroundMusic && this.backgroundMusic.isPlaying) {
+        this.backgroundMusic.stop();
+      }
+
+      // Clear all game objects and sprites
+      this.children.removeAll();
+
+      // Disable input to prevent any further game state updates
+      this.disableInput();
+
+      // Transition to MainMenu scene
+      this.scene.start('MainMenu');
+
+    } catch (error) {
+      console.warn('Return to main menu failed; attempting fallback.');
+      console.error('Main menu transition error details:', error);
+
+      // Fallback: Force transition even if cleanup failed
+      try {
+        this.scene.start('MainMenu');
+      } catch (fallbackError) {
+        console.error('Fallback main menu transition also failed:', fallbackError);
+      }
     }
   }
 
@@ -695,7 +736,27 @@ export class GameScene extends Phaser.Scene {
       coinText.setOrigin(0.5, 0); // Center-align the text
       coinText.setDepth(101); // Above HUD background
 
-      // Create restart button on the right side within HUD
+      // Create main menu button on the right side within HUD
+      const mainMenuButton = this.add.text(HUD_WIDTH - HUD_PADDING - 100, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
+        fontSize: '14px',
+        color: '#10B981'
+      });
+      mainMenuButton.setOrigin(1, 0); // Right-align the text
+      mainMenuButton.setDepth(101); // Above HUD background
+      mainMenuButton.setInteractive({ useHandCursor: true });
+
+      // Add hover effects to main menu button
+      mainMenuButton.on('pointerover', () => {
+        mainMenuButton.setColor('#34D399'); // Lighter green on hover
+      });
+      mainMenuButton.on('pointerout', () => {
+        mainMenuButton.setColor('#10B981'); // Back to original green
+      });
+      mainMenuButton.on('pointerdown', () => {
+        this.returnToMainMenu();
+      });
+
+      // Create restart button on the far right side within HUD
       const restartButton = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, 'Restart (R)', {
         fontSize: '14px',
         color: '#60A5FA'
@@ -932,6 +993,38 @@ export class GameScene extends Phaser.Scene {
             (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
           ) as Phaser.GameObjects.Text;
           return coinText ? coinText.style.color : null;
+        },
+
+        // Main menu button test commands
+        getMainMenuButtonText: () => {
+          const mainMenuButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Main Menu')
+          ) as Phaser.GameObjects.Text;
+          return mainMenuButton ? mainMenuButton.text : null;
+        },
+
+        getMainMenuButtonColor: () => {
+          const mainMenuButton = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Main Menu')
+          ) as Phaser.GameObjects.Text;
+          return mainMenuButton ? mainMenuButton.style.color : null;
+        },
+
+        clickMainMenu: () => {
+          this.returnToMainMenu();
+          return true;
+        },
+
+        returnToMainMenu: () => {
+          this.returnToMainMenu();
+          return true;
+        },
+
+        isMainMenuTransitionPending: () => {
+          // Check if we're in the process of transitioning to main menu
+          return this.scene.key !== 'GameScene';
         },
         getMazeSeed: () => this.gameState.maze_seed,
         getMazeData: () => mazeData,
@@ -1322,6 +1415,11 @@ export class GameScene extends Phaser.Scene {
     if (this.timerEvent) {
       this.timerEvent.destroy();
       this.timerEvent = null;
+    }
+
+    // Stop background music when leaving the scene
+    if (this.backgroundMusic && this.backgroundMusic.isPlaying) {
+      this.backgroundMusic.stop();
     }
   }
 }

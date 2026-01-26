@@ -61,12 +61,89 @@ export function generateMaze(seed?: number): MazeData {
   // Validate maze is solvable using flood fill
   const isSolvable = validateSolvablePath(grid, { x: 1, y: 1 }, { x: 19, y: 19 });
   if (!isSolvable) {
-    // If maze isn't solvable, regenerate (should be rare with recursive backtracking)
-    return generateMaze(seed);
+    // If maze isn't solvable, regenerate with new seed (up to 3 attempts)
+    return generateMazeWithRetry(seed, 1);
   }
 
   // Generate coin positions (randomly place on floor tiles)
   const coinPositions = generateCoinPositions(grid, 10); // 10 coins
+
+  return {
+    grid,
+    width: WIDTH,
+    height: HEIGHT,
+    coin_positions: coinPositions,
+    exit_position: { x: 19, y: 19 },
+    start_position: { x: 1, y: 1 }
+  };
+}
+
+// Retry maze generation with new seeds up to 3 times
+function generateMazeWithRetry(originalSeed?: number, attempt: number = 1): MazeData {
+  // Limit to 3 attempts maximum
+  if (attempt > 3) {
+    console.warn('Maze generation failed after 3 attempts; using fallback maze.');
+    return generateFallbackMaze();
+  }
+
+  // Generate new random seed for retry
+  const newSeed = Math.floor(Math.random() * 1000000);
+  console.warn('Maze generation retry with new seed.');
+
+  try {
+    // Try generating maze with new seed
+    const mazeData = generateMaze(newSeed);
+
+    // Validate the new maze
+    const isSolvable = validateSolvablePath(mazeData.grid, { x: 1, y: 1 }, { x: 19, y: 19 });
+    if (isSolvable) {
+      return mazeData;
+    }
+
+    // If still not solvable, retry
+    return generateMazeWithRetry(originalSeed, attempt + 1);
+  } catch (error) {
+    console.warn(`Maze generation error on attempt ${attempt}:`, error);
+    return generateMazeWithRetry(originalSeed, attempt + 1);
+  }
+}
+
+// Generate a simple fallback maze that's guaranteed to be solvable
+export function generateFallbackMaze(): MazeData {
+  const WIDTH = 21;
+  const HEIGHT = 21;
+
+  // Create a simple maze with a straight path from start to exit
+  const grid: number[][] = [];
+  for (let y = 0; y < HEIGHT; y++) {
+    grid[y] = [];
+    for (let x = 0; x < WIDTH; x++) {
+      // Create walls everywhere except a simple path
+      grid[y][x] = 1; // Wall by default
+    }
+  }
+
+  // Create a simple solvable path: right across top, down at end
+  for (let x = 1; x < 19; x++) {
+    grid[1][x] = 0; // Horizontal path
+  }
+  for (let y = 1; y < 19; y++) {
+    grid[y][19] = 0; // Vertical path at end
+  }
+
+  // Ensure start and exit are clear
+  grid[1][1] = 0; // Start position
+  grid[19][19] = 0; // Exit position
+
+  // Generate simple coin positions along the path
+  const coinPositions = [
+    { x: 5, y: 1, id: 'coin_0' },
+    { x: 10, y: 1, id: 'coin_1' },
+    { x: 15, y: 1, id: 'coin_2' },
+    { x: 19, y: 5, id: 'coin_3' },
+    { x: 19, y: 10, id: 'coin_4' },
+    { x: 19, y: 15, id: 'coin_5' }
+  ];
 
   return {
     grid,
