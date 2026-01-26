@@ -20,6 +20,7 @@ These are agent prompt/system-level updates recommended based on log analysis. T
 ## High Priority Updates
 
 ### 3.1 Mandatory Skill Discovery Workflow
+
 **Priority:** High  
 **Category:** Process Compliance
 
@@ -27,8 +28,10 @@ These are agent prompt/system-level updates recommended based on log analysis. T
 Some agents skip skill discovery step, missing relevant skills.
 
 **Recommended Addition:**
+
 ```markdown
 MANDATORY WORKFLOW - DO NOT SKIP:
+
 1. Read task file
 2. Read progress.txt for context
 3. Call search_skills("") to discover ALL available skills
@@ -41,6 +44,7 @@ MANDATORY WORKFLOW - DO NOT SKIP:
 ```
 
 **Rationale:**
+
 - Observed in US-002, US-004: Agents skipped skill discovery
 - Pattern: Direct to implementation without skill loading
 - Impact: Missing best practices and testing patterns
@@ -48,6 +52,7 @@ MANDATORY WORKFLOW - DO NOT SKIP:
 ---
 
 ### 3.2 Pre-Implementation Verification Requirement
+
 **Priority:** High  
 **Category:** Workflow Efficiency
 
@@ -55,8 +60,10 @@ MANDATORY WORKFLOW - DO NOT SKIP:
 Agents implement features that already exist, wasting time.
 
 **Recommended Addition:**
+
 ```markdown
 BEFORE IMPLEMENTING NEW FUNCTIONALITY:
+
 1. Search codebase for existing implementations:
    - Use codebase_search() with relevant keywords
    - Use grep to find function/class names
@@ -75,6 +82,7 @@ BEFORE IMPLEMENTING NEW FUNCTIONALITY:
 ```
 
 **Rationale:**
+
 - Observed in US-030, US-036: Features already implemented
 - Pattern: Implementation → Discovery of existing code
 - Impact: 20-40% time waste on redundant work
@@ -82,6 +90,7 @@ BEFORE IMPLEMENTING NEW FUNCTIONALITY:
 ---
 
 ### 3.3 Early TypeScript Validation Requirement
+
 **Priority:** High  
 **Category:** Code Quality
 
@@ -89,8 +98,10 @@ BEFORE IMPLEMENTING NEW FUNCTIONALITY:
 TypeScript errors discovered late, requiring multiple fix cycles.
 
 **Recommended Addition:**
+
 ```markdown
 TYPESCRIPT VALIDATION WORKFLOW:
+
 1. After making ANY TypeScript changes:
    - Run `npx tsc --noEmit` or `npm run type-check` IMMEDIATELY
    - Do NOT proceed to testing until compilation succeeds
@@ -104,10 +115,11 @@ TYPESCRIPT VALIDATION WORKFLOW:
    - Missing exports for imported functions
    - Type conflicts (class vs type names)
    - Property initialization in constructors
-   - Global type extensions (Window.__TEST__)
+   - Global type extensions (Window.**TEST**)
 ```
 
 **Rationale:**
+
 - Observed in US-007, US-012, US-025: 3-5 TypeScript fix cycles
 - Pattern: Code → Test → Type check → Fix → Re-test
 - Impact: 30-60 seconds wasted per task
@@ -115,6 +127,7 @@ TYPESCRIPT VALIDATION WORKFLOW:
 ---
 
 ### 3.4 Functional Verification Mandate
+
 **Priority:** High  
 **Category:** Quality Assurance
 
@@ -122,8 +135,10 @@ TYPESCRIPT VALIDATION WORKFLOW:
 Tasks marked complete without functional verification.
 
 **Recommended Addition:**
+
 ```markdown
 CRITICAL: Task is NOT complete until ALL of the following are verified:
+
 1. TypeScript compilation succeeds (no errors)
 2. Application runs without crashes
 3. Functionality is verified in browser/runtime:
@@ -133,12 +148,14 @@ CRITICAL: Task is NOT complete until ALL of the following are verified:
 5. Success criteria explicitly met and documented
 
 If primary testing tool fails:
+
 - Use fallback testing methods (manual browser, unit tests, console verification)
 - Document verification method used
 - Never mark complete without functional verification
 ```
 
 **Rationale:**
+
 - Observed in US-032: Task marked complete with 0/5 criteria met
 - Pattern: Code implementation → Testing failure → Abandon testing → Complete
 - Impact: Unverified functionality, quality risk
@@ -148,6 +165,7 @@ If primary testing tool fails:
 ## Medium Priority Updates
 
 ### 3.5 Async Operation Best Practices
+
 **Priority:** Medium  
 **Category:** Performance
 
@@ -155,6 +173,7 @@ If primary testing tool fails:
 Excessive polling and premature download attempts for async operations.
 
 **Recommended Addition:**
+
 ```markdown
 ASYNC OPERATION BEST PRACTICES:
 When working with async operations (PixelLab, ElevenLabs, etc.):
@@ -172,9 +191,9 @@ When working with async operations (PixelLab, ElevenLabs, etc.):
 
 3. Parallel Work:
    - Use waiting time for parallel work:
-     * Code integration
-     * Documentation
-     * Test preparation
+     - Code integration
+     - Documentation
+     - Test preparation
    - Don't wait idly for async operations
 
 4. Timeout Handling:
@@ -184,6 +203,7 @@ When working with async operations (PixelLab, ElevenLabs, etc.):
 ```
 
 **Rationale:**
+
 - Observed in US-033: 10 status checks with 1-2s intervals
 - Pattern: Aggressive polling, premature downloads
 - Impact: 15-30 seconds wasted per async operation
@@ -191,6 +211,7 @@ When working with async operations (PixelLab, ElevenLabs, etc.):
 ---
 
 ### 3.6 Browser Testing Optimization Guidance
+
 **Priority:** Medium  
 **Category:** Performance
 
@@ -198,17 +219,19 @@ When working with async operations (PixelLab, ElevenLabs, etc.):
 Excessive sequential browser commands, inefficient testing.
 
 **Recommended Addition:**
+
 ```markdown
 BROWSER TESTING OPTIMIZATION:
+
 1. Use Test Seams Efficiently:
    - Create composite test functions for common flows
    - Batch independent checks with Promise.all()
    - Use simple property checks instead of Promise polling
 
 2. Test Seam Readiness:
-   - Check window.__TEST__?.sceneKey directly
+   - Check window.**TEST**?.sceneKey directly
    - Avoid Promise-based polling for readiness
-   - Use Object.keys(window.__TEST__.commands) for verification
+   - Use Object.keys(window.**TEST**.commands) for verification
 
 3. Command Batching:
    - Group related verifications in single calls
@@ -222,6 +245,7 @@ BROWSER TESTING OPTIMIZATION:
 ```
 
 **Rationale:**
+
 - Observed in US-011, US-014, US-021: 20-80 browser commands
 - Pattern: Sequential individual commands
 - Impact: 40-50% of testing time could be saved
@@ -229,6 +253,7 @@ BROWSER TESTING OPTIMIZATION:
 ---
 
 ### 3.7 Completion Marker Protocol
+
 **Priority:** Medium  
 **Category:** System Efficiency
 
@@ -236,8 +261,10 @@ BROWSER TESTING OPTIMIZATION:
 Character-by-character streaming causes timeouts.
 
 **Recommended Addition:**
+
 ```markdown
 COMPLETION MARKER PROTOCOL:
+
 1. Output Format:
    - Output <ralph>COMPLETE</ralph> as a SINGLE ATOMIC STRING
    - Include in your final assistant response text
@@ -258,6 +285,7 @@ COMPLETION MARKER PROTOCOL:
 ```
 
 **Rationale:**
+
 - Observed in US-025, US-028, US-036: Streaming caused timeouts
 - Pattern: Character-by-character output, 15+ seconds
 - Impact: Timeout issues, unnecessary retries
@@ -265,6 +293,7 @@ COMPLETION MARKER PROTOCOL:
 ---
 
 ### 3.8 Tool Selection Decision Framework
+
 **Priority:** Medium  
 **Category:** Tool Usage
 
@@ -272,9 +301,11 @@ COMPLETION MARKER PROTOCOL:
 Agents select inappropriate tools (e.g., text_to_speech for testing).
 
 **Recommended Addition:**
+
 ```markdown
 TOOL SELECTION DECISION FRAMEWORK:
 Before calling any tool, ask:
+
 1. Is this tool appropriate for the current task phase?
    - Testing phase → agent-browser, not text_to_speech
    - Audio task → text_to_speech, not agent-browser
@@ -291,6 +322,7 @@ Before calling any tool, ask:
 ```
 
 **Rationale:**
+
 - Observed in US-031: 37 failed text_to_speech attempts
 - Pattern: Wrong tool selection, infinite retries
 - Impact: Task failures, time waste
@@ -298,6 +330,7 @@ Before calling any tool, ask:
 ---
 
 ### 3.9 Error Recovery Patterns
+
 **Priority:** Medium  
 **Category:** Reliability
 
@@ -305,9 +338,11 @@ Before calling any tool, ask:
 Agents abandon workflows when tools fail.
 
 **Recommended Addition:**
+
 ```markdown
 ERROR RECOVERY PATTERNS:
 When a tool fails:
+
 1. Assess the failure:
    - Is the tool appropriate for the task?
    - Is this a transient error or permanent failure?
@@ -331,6 +366,7 @@ When a tool fails:
 ```
 
 **Rationale:**
+
 - Observed in US-032: Testing abandoned after 2 failures
 - Pattern: Single failure → Complete abandonment
 - Impact: Unverified functionality, quality risk
@@ -338,6 +374,7 @@ When a tool fails:
 ---
 
 ### 3.10 Test Seam Planning Workflow
+
 **Priority:** Medium  
 **Category:** Workflow Efficiency
 
@@ -345,9 +382,11 @@ When a tool fails:
 Test seam commands added mid-testing, causing rebuilds.
 
 **Recommended Addition:**
+
 ```markdown
 TEST SEAM PLANNING WORKFLOW:
 Before starting implementation:
+
 1. Review task requirements
 2. Identify testing needs
 3. Check existing test seam commands in codebase
@@ -357,12 +396,14 @@ Before starting implementation:
 7. Test comprehensively
 
 This prevents:
+
 - Multiple rebuild cycles
 - Mid-testing code changes
 - Incomplete test coverage
 ```
 
 **Rationale:**
+
 - Observed in US-016: 4 rebuilds due to test seam additions
 - Pattern: Add test seams reactively during testing
 - Impact: 30-40 seconds wasted on rebuilds
@@ -372,6 +413,7 @@ This prevents:
 ## Low Priority Updates
 
 ### 3.11 Progress Tracking Requirements
+
 **Priority:** Low  
 **Category:** Observability
 
@@ -379,8 +421,10 @@ This prevents:
 Progress shows 0% despite successful completion.
 
 **Recommended Addition:**
+
 ```markdown
 PROGRESS TRACKING:
+
 1. Update progress.txt incrementally:
    - After major milestones
    - When patterns are discovered
@@ -399,6 +443,7 @@ PROGRESS TRACKING:
 ```
 
 **Rationale:**
+
 - Observed across multiple tasks: 0% progress despite completion
 - Pattern: Progress tracking not synchronized with completion
 - Impact: Reduced observability, tracking issues
@@ -406,6 +451,7 @@ PROGRESS TRACKING:
 ---
 
 ### 3.12 File Context Management
+
 **Priority:** Low  
 **Category:** Performance
 
@@ -413,8 +459,10 @@ PROGRESS TRACKING:
 Excessive file re-reading during implementation.
 
 **Recommended Addition:**
+
 ```markdown
 FILE CONTEXT MANAGEMENT:
+
 1. After reading a file:
    - Maintain its contents in your context
    - Only re-read if you suspect external modifications
@@ -432,6 +480,7 @@ FILE CONTEXT MANAGEMENT:
 ```
 
 **Rationale:**
+
 - Observed in US-018: 8+ reads of same file
 - Pattern: Read before each edit, not maintaining context
 - Impact: 2-5 seconds wasted per task
@@ -443,6 +492,7 @@ FILE CONTEXT MANAGEMENT:
 ### Integration Approach
 
 These prompt updates should be integrated into:
+
 1. **Agent System Prompt** - Core workflow instructions
 2. **Task Execution Guidelines** - Per-task workflow rules
 3. **Tool Usage Guidelines** - Tool-specific best practices
@@ -457,32 +507,22 @@ These prompt updates should be integrated into:
 ### Expected Impact
 
 **Performance Improvements:**
+
 - Reduce task execution time by 20-30% on average
 - Eliminate timeout issues on completion
 - Reduce testing overhead by 40-50%
 - Prevent redundant implementation work
 
 **Quality Improvements:**
+
 - Ensure 100% functional verification coverage
 - Catch type errors 50-60% earlier
 - Standardize testing patterns
 - Improve error handling consistency
 
 **Reliability Improvements:**
+
 - Provide fallback strategies for tool failures
 - Prevent premature task completion
 - Improve tool selection accuracy
 - Enhance error recovery capabilities
-
----
-
-## Related Documents
-
-- `combined-recommendations.md` - Full analysis and recommendations
-- Agent Skills Implementation Plan - Skills to be created/enhanced separately
-
----
-
-**Document Created:** 2026-01-26  
-**Source:** Analysis of 28 task execution logs  
-**Status:** Ready for system integration
