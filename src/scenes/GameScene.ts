@@ -250,12 +250,18 @@ export class GameScene extends Phaser.Scene {
       D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
     };
 
+    // Create R key for restart
+    const rKey = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+    rKey.on('down', () => {
+      this.restartLevel();
+    });
+
     // Add global keydown listener for unknown keys
     this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
 
-      // Define known movement keys
-      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+      // Define known movement keys and restart key
+      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'r'];
 
       // Check if this is an unknown key
       if (!knownKeys.includes(key)) {
@@ -405,6 +411,77 @@ export class GameScene extends Phaser.Scene {
     // Check if player reached the exit position
     if (gridX === mazeData.exit_position.x && gridY === mazeData.exit_position.y) {
       this.completeLevel();
+    }
+  }
+
+  private restartLevel(): void {
+    try {
+      // Reset game state (keep current_level unchanged)
+      this.gameState.score = 0;
+      this.gameState.time_remaining = 60;
+      this.gameState.coins_collected = [];
+
+      // Generate new maze with random seed
+      this.gameState.maze_seed = Math.floor(Math.random() * 1000000);
+      try {
+        const mazeData = generateMaze(this.gameState.maze_seed);
+        (this.gameState as any).mazeData = mazeData;
+      } catch (error) {
+        console.error('Maze generation failed during restart:', error);
+        // Generate fallback maze
+        const fallbackMazeData = generateFallbackMaze();
+        (this.gameState as any).mazeData = fallbackMazeData;
+        // Reset seed to avoid future issues
+        this.gameState.maze_seed = Math.floor(Math.random() * 1000000);
+      }
+
+      // Clear existing game objects
+      this.children.removeAll();
+
+      // Reinitialize scene elements
+      this.createBackground();
+      this.renderMaze();
+      this.renderCoins();
+      this.createPlayer();
+      this.createUI();
+
+      // Reset and restart timer
+      if (this.timerEvent) {
+        this.timerEvent.destroy();
+        this.timerEvent = null;
+      }
+      this.setupTimer();
+
+      // Reinitialize audio (stop and restart background music if needed)
+      if (this.backgroundMusic && this.backgroundMusic.isPlaying && this.settings.music_volume > 0) {
+        this.backgroundMusic.stop();
+        this.backgroundMusic.play();
+      }
+
+      // Reinitialize test seam
+      this.setupTestSeam();
+
+      // Reverify canvas centering
+      this.verifyCanvasCentering();
+
+      // Enable input (in case it was disabled)
+      this.enableInput();
+
+    } catch (error) {
+      console.error('Level restart failed; game state may be inconsistent.');
+      console.error('Restart error details:', error);
+    }
+  }
+
+  private enableInput(): void {
+    // Re-enable cursors and WASD keys
+    if (this.cursors) {
+      (this.cursors as any).disabled = false;
+    }
+    if (this.wasdKeys) {
+      Object.values(this.wasdKeys).forEach((key: Phaser.Input.Keyboard.Key) => {
+        (key as any).disabled = false;
+      });
     }
   }
 
@@ -610,13 +687,33 @@ export class GameScene extends Phaser.Scene {
       });
       timerText.setDepth(101); // Above HUD background
 
-      // Create coin counter on the right side within HUD
-      const coinText = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
+      // Create coin counter in the middle within HUD
+      const coinText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
         fontSize: '16px',
         color: '#FBBF24'
       });
-      coinText.setOrigin(1, 0); // Right-align the text
+      coinText.setOrigin(0.5, 0); // Center-align the text
       coinText.setDepth(101); // Above HUD background
+
+      // Create restart button on the right side within HUD
+      const restartButton = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, 'Restart (R)', {
+        fontSize: '14px',
+        color: '#60A5FA'
+      });
+      restartButton.setOrigin(1, 0); // Right-align the text
+      restartButton.setDepth(101); // Above HUD background
+      restartButton.setInteractive({ useHandCursor: true });
+
+      // Add hover effects to restart button
+      restartButton.on('pointerover', () => {
+        restartButton.setColor('#93C5FD'); // Lighter blue on hover
+      });
+      restartButton.on('pointerout', () => {
+        restartButton.setColor('#60A5FA'); // Back to original blue
+      });
+      restartButton.on('pointerdown', () => {
+        this.restartLevel();
+      });
 
       // Store HUD height for maze positioning
       (this as any).hudHeight = HUD_HEIGHT + HUD_Y;
@@ -897,6 +994,12 @@ export class GameScene extends Phaser.Scene {
             this.gameState.player_position.x = gridX;
             this.gameState.player_position.y = gridY;
           }
+        },
+
+        // Level restart commands
+        restartLevel: () => {
+          this.restartLevel();
+          return true;
         },
 
         // Level completion commands
