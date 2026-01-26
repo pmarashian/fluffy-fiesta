@@ -121,6 +121,8 @@ export class GameScene extends Phaser.Scene {
     // Game loop - only update if input is not disabled (game over state)
     if (this.player && !this.isInputDisabled()) {
       this.handlePlayerMovement(delta);
+      // Make camera follow player position
+      this.cameras.main.centerOn(this.player.x, this.player.y);
     }
     // Update game state, check collisions, etc.
   }
@@ -192,9 +194,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createBackground() {
-    // Create game background
-    const { width, height } = this.cameras.main;
-    this.add.rectangle(width / 2, height / 2, width, height, 0x1a1a1a);
+    // Create game background that covers entire world space beyond camera viewport
+    // Use a very large rectangle (10000x10000) centered at (0,0) to ensure
+    // background is always visible regardless of camera zoom or position
+    this.add.rectangle(0, 0, 10000, 10000, 0x1a1a1a).setDepth(0);
   }
 
   private createPlayer() {
@@ -218,6 +221,8 @@ export class GameScene extends Phaser.Scene {
         playerSprite.setScale(12/32);
         // Set origin to center for proper positioning
         playerSprite.setOrigin(0.5, 0.5);
+        // Set depth above maze tiles (0) but below HUD elements (100+)
+        playerSprite.setDepth(50);
         this.player = playerSprite;
       } else {
         throw new Error('Sprites not loaded');
@@ -227,6 +232,8 @@ export class GameScene extends Phaser.Scene {
       // Fallback: Create a simple colored rectangle as player sprite (12x12 to fit within tile)
       const playerRect = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
       playerRect.setStrokeStyle(1, 0xc0392b);
+      // Set depth above maze tiles (0) but below HUD elements (100+)
+      playerRect.setDepth(50);
       this.player = playerRect;
     }
 
@@ -737,7 +744,7 @@ export class GameScene extends Phaser.Scene {
       coinText.setDepth(101); // Above HUD background
 
       // Create main menu button on the right side within HUD
-      const mainMenuButton = this.add.text(HUD_WIDTH - HUD_PADDING - 100, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
+      const mainMenuButton = this.add.text(HUD_WIDTH - HUD_PADDING - 120, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
         fontSize: '14px',
         color: '#10B981'
       });
@@ -843,14 +850,21 @@ export class GameScene extends Phaser.Scene {
         const pixelX = offsetX + x * TILE_SIZE + TILE_SIZE / 2;
         const pixelY = offsetY + y * TILE_SIZE + TILE_SIZE / 2;
 
+        // Ensure maze tiles do not render in HUD area (y < hudHeight)
+        if (pixelY - TILE_SIZE / 2 < (this as any).hudHeight) {
+          continue; // Skip rendering this tile
+        }
+
         if (tileValue === 1) {
           // Wall tile - solid block
           this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0x34495e)
-            .setStrokeStyle(1, 0x2c3e50);
+            .setStrokeStyle(1, 0x2c3e50)
+            .setDepth(0); // Explicit depth below HUD elements (100+)
         } else {
           // Floor tile - passable area
           this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0x95a5a6)
-            .setStrokeStyle(1, 0x7f8c8d);
+            .setStrokeStyle(1, 0x7f8c8d)
+            .setDepth(0); // Explicit depth below HUD elements (100+)
         }
       }
     }

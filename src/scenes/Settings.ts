@@ -118,12 +118,12 @@ export class Settings extends Phaser.Scene {
   }
 
   private createControlSchemeToggle(startX: number, startY: number) {
-    const buttonWidth = 120;
+    const buttonWidth = 140;
     const buttonHeight = 30;
-    const spacing = 10;
+    const spacing = 20;
 
-    // Label text
-    this.add.text(startX - buttonWidth, startY, 'Control Scheme', {
+    // Label text - position with proper spacing from left button
+    this.add.text(startX - spacing - buttonWidth, startY, 'Control Scheme', {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
@@ -228,13 +228,15 @@ export class Settings extends Phaser.Scene {
     const track = this.add.rectangle(x, y, width, sliderHeight, 0x64748B);
     track.setStrokeStyle(1, 0x94A3B8);
 
-    // Slider fill (initial)
-    const fillWidth = width * initialValue;
+    // Slider fill (initial) - account for handle radius
+    const handleRadius = 12;
+    const clampedX = handleRadius + (width - 2 * handleRadius) * initialValue;
+    const fillWidth = clampedX - handleRadius;
     const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, sliderHeight, 0x0EA5A4);
 
     // Slider handle
-    const handleX = x - width / 2 + (width * initialValue);
-    const handle = this.add.circle(handleX, y, 12, 0xE6EEF6) as any;
+    const handleX = x - width / 2 + clampedX;
+    const handle = this.add.circle(handleX, y, handleRadius, 0xE6EEF6) as any;
     handle.setStrokeStyle(2, 0x64748B);
     handle.setInteractive({ useHandCursor: true });
 
@@ -287,17 +289,24 @@ export class Settings extends Phaser.Scene {
     valueText: Phaser.GameObjects.Text,
     onChange: (value: number) => void
   ) {
+    // Handle has a radius of 12 pixels - account for this in positioning
+    const handleRadius = 12;
+
+    // Calculate the valid range for handle center (handle cannot go beyond track edges)
+    const trackLeft = sliderX - sliderWidth / 2;
+
     // Calculate value based on pointer position
-    const relativeX = pointerX - (sliderX - sliderWidth / 2);
-    const clampedX = Phaser.Math.Clamp(relativeX, 0, sliderWidth);
-    const value = clampedX / sliderWidth;
+    const relativeX = pointerX - trackLeft;
+    const clampedX = Phaser.Math.Clamp(relativeX, handleRadius, sliderWidth - handleRadius);
+    const value = (clampedX - handleRadius) / (sliderWidth - 2 * handleRadius);
 
-    // Update fill width
-    fill.width = clampedX;
-    fill.x = sliderX - sliderWidth / 2 + clampedX / 2;
+    // Update fill width and position (fill should extend to handle center)
+    const fillWidth = clampedX - handleRadius;
+    fill.width = fillWidth;
+    fill.x = trackLeft + fillWidth / 2;
 
-    // Update handle position
-    handle.x = sliderX - sliderWidth / 2 + clampedX;
+    // Update handle position (clamped to stay within track boundaries)
+    handle.x = trackLeft + clampedX;
 
     // Update value text
     valueText.setText(`${Math.round(value * 100)}%`);
@@ -360,10 +369,15 @@ export class Settings extends Phaser.Scene {
             const { track, fill, handle } = this.musicSlider;
             const sliderX = track.x;
             const sliderWidth = track.width;
+            const handleRadius = 12;
 
-            fill.width = sliderWidth * clampedValue;
-            fill.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue) / 2;
-            handle.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue);
+            // Calculate handle position accounting for radius
+            const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * clampedValue;
+            const fillWidth = clampedX - handleRadius;
+
+            fill.width = fillWidth;
+            fill.x = sliderX - sliderWidth / 2 + fillWidth / 2;
+            handle.x = sliderX - sliderWidth / 2 + clampedX;
             this.musicValueText.setText(`${Math.round(clampedValue * 100)}%`);
           }
         },
@@ -379,10 +393,15 @@ export class Settings extends Phaser.Scene {
             const { track, fill, handle } = this.sfxSlider;
             const sliderX = track.x;
             const sliderWidth = track.width;
+            const handleRadius = 12;
 
-            fill.width = sliderWidth * clampedValue;
-            fill.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue) / 2;
-            handle.x = sliderX - sliderWidth / 2 + (sliderWidth * clampedValue);
+            // Calculate handle position accounting for radius
+            const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * clampedValue;
+            const fillWidth = clampedX - handleRadius;
+
+            fill.width = fillWidth;
+            fill.x = sliderX - sliderWidth / 2 + fillWidth / 2;
+            handle.x = sliderX - sliderWidth / 2 + clampedX;
             this.sfxValueText.setText(`${Math.round(clampedValue * 100)}%`);
           }
         },
