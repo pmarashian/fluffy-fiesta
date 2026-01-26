@@ -1,0 +1,1010 @@
+import { GameState } from '../types/GameState';
+import { generateMaze } from '../utils/mazeGenerator';
+import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
+import { loadSettings } from '../utils/settingsStorage';
+import { Settings } from '../types/Settings';
+
+// Global type declarations for test seam
+declare global {
+  interface Window {
+    __TEST__?: any;
+  }
+}
+
+export class GameScene extends Phaser.Scene {
+  private gameState!: GameState;
+  private settings!: Settings;
+  private timerEvent: Phaser.Time.TimerEvent | null = null;
+  private player: Phaser.GameObjects.Rectangle | null = null;
+  private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
+  private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
+  private coinSound: Phaser.Sound.BaseSound | null = null;
+  private winSound: Phaser.Sound.BaseSound | null = null;
+  private loseSound: Phaser.Sound.BaseSound | null = null;
+  private backgroundMusic: Phaser.Sound.BaseSound | null = null;
+
+  constructor() {
+    super({ key: 'GameScene' });
+  }
+
+  preload() {
+    // Load assets
+    // this.load.image('key', 'path/to/image.png');
+    this.load.audio('coinCollect', 'assets/audio/sfx_A_ple_20260125_175645.mp3');
+    this.load.audio('levelWin', 'assets/audio/levelWin.mp3');
+    this.load.audio('levelLose', 'assets/audio/levelLose.mp3');
+    this.load.audio('backgroundMusic', 'assets/audio/backgroundMusic.mp3');
+  }
+
+  create(data?: any) {
+    // Load settings
+    this.settings = loadSettings();
+
+    // Initialize game state with defaults if not provided
+    this.gameState = data?.gameState || {
+      current_level: 1,
+      score: 0,
+      time_remaining: 60,
+      player_position: { x: 1, y: 1 },
+      coins_collected: [],
+      maze_seed: Math.floor(Math.random() * 1000000)
+    };
+
+    // Store maze data if provided, otherwise generate it
+    if (data?.mazeData) {
+      (this.gameState as any).mazeData = data.mazeData;
+    } else {
+      const mazeData = generateMaze(this.gameState.maze_seed);
+      (this.gameState as any).mazeData = mazeData;
+    }
+
+    // Initialize audio
+    this.coinSound = this.sound.add('coinCollect');
+    this.winSound = this.sound.add('levelWin');
+    this.loseSound = this.sound.add('levelLose');
+
+    // Initialize background music
+    this.backgroundMusic = this.sound.add('backgroundMusic', {
+      loop: true,
+      volume: this.settings.music_volume
+    });
+
+    // Start background music if volume > 0
+    if (this.settings.music_volume > 0) {
+      this.backgroundMusic.play();
+    }
+
+    // Initialize scene elements
+    this.createBackground();
+    this.renderMaze();
+    this.renderCoins();
+    this.createPlayer();
+    this.createUI();
+
+    // Set up timer
+    this.setupTimer();
+
+    // Set up test seam
+    this.setupTestSeam();
+  }
+
+  update(_time: number, delta: number) {
+    // Game loop - only update if input is not disabled (game over state)
+    if (this.player && !this.isInputDisabled()) {
+      this.handlePlayerMovement(delta);
+    }
+    // Update game state, check collisions, etc.
+  }
+
+  private isInputDisabled(): boolean {
+    return (this.cursors as any)?.disabled === true;
+  }
+
+  private createBackground() {
+    // Create game background
+    const { width, height } = this.cameras.main;
+    this.add.rectangle(width / 2, height / 2, width, height, 0x1a1a1a);
+  }
+
+  private createPlayer() {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData) return;
+
+    const TILE_SIZE = 16;
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+
+    // Create player sprite at start position
+    const startX = offsetX + mazeData.start_position.x * TILE_SIZE + TILE_SIZE / 2;
+    const startY = offsetY + mazeData.start_position.y * TILE_SIZE + TILE_SIZE / 2;
+
+    // Create a simple colored rectangle as player sprite (12x12 to fit within tile)
+    this.player = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
+    this.player.setStrokeStyle(1, 0xc0392b);
+
+    // Update player position in game state
+    this.gameState.player_position.x = mazeData.start_position.x;
+    this.gameState.player_position.y = mazeData.start_position.y;
+
+    // Set up input
+    this.setupInput();
+  }
+
+  private setupInput() {
+    // Create cursor keys (arrow keys)
+    this.cursors = this.input.keyboard!.createCursorKeys();
+
+    // Create WASD keys
+    this.wasdKeys = {
+      W: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.W),
+      A: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.A),
+      S: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.S),
+      D: this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.D)
+    };
+
+    // Add global keydown listener for unknown keys
+    this.input.keyboard!.on('keydown', (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+
+      // Define known movement keys
+      const knownKeys = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
+
+      // Check if this is an unknown key
+      if (!knownKeys.includes(key)) {
+        console.warn(`Unknown input key: ${key}`);
+      }
+    });
+  }
+
+  private handlePlayerMovement(delta: number) {
+    if (!this.player || !this.cursors || !this.wasdKeys) return;
+
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData) return;
+
+    const TILE_SIZE = 16;
+    const PLAYER_SPEED = 100; // pixels per second
+
+    // Get current player position in pixels
+    const currentX = this.player.x;
+    const currentY = this.player.y;
+
+    // Calculate current grid position
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+    const gridX = Math.floor((currentX - offsetX) / TILE_SIZE);
+    const gridY = Math.floor((currentY - offsetY) / TILE_SIZE);
+
+    // Determine which keys are pressed based on control scheme setting
+    let leftPressed = false;
+    let rightPressed = false;
+    let upPressed = false;
+    let downPressed = false;
+
+    if (this.settings.control_scheme === 'wasd') {
+      // Only use WASD keys
+      leftPressed = this.wasdKeys.A.isDown;
+      rightPressed = this.wasdKeys.D.isDown;
+      upPressed = this.wasdKeys.W.isDown;
+      downPressed = this.wasdKeys.S.isDown;
+    } else {
+      // Only use arrow keys
+      leftPressed = this.cursors.left.isDown;
+      rightPressed = this.cursors.right.isDown;
+      upPressed = this.cursors.up.isDown;
+      downPressed = this.cursors.down.isDown;
+    }
+
+    // Calculate movement vector based on priority and validity
+    let moveX = 0;
+    let moveY = 0;
+
+    // Check horizontal movement first (higher priority)
+    if (leftPressed && !rightPressed) {
+      if (this.canMoveTo(gridX - 1, gridY, mazeData)) {
+        moveX = -PLAYER_SPEED * (delta / 1000);
+      }
+    } else if (rightPressed && !leftPressed) {
+      if (this.canMoveTo(gridX + 1, gridY, mazeData)) {
+        moveX = PLAYER_SPEED * (delta / 1000);
+      }
+    }
+
+    // Check vertical movement
+    if (upPressed && !downPressed) {
+      if (this.canMoveTo(gridX, gridY - 1, mazeData)) {
+        moveY = -PLAYER_SPEED * (delta / 1000);
+      }
+    } else if (downPressed && !upPressed) {
+      if (this.canMoveTo(gridX, gridY + 1, mazeData)) {
+        moveY = PLAYER_SPEED * (delta / 1000);
+      }
+    }
+
+    // Handle diagonal movement (both directions must be valid)
+    if (moveX === 0 && moveY === 0) {
+      // Try diagonal if both horizontal and vertical keys are pressed
+      if ((leftPressed || rightPressed) && (upPressed || downPressed)) {
+        const diagX = leftPressed ? -1 : 1;
+        const diagY = upPressed ? -1 : 1;
+
+        if (this.canMoveTo(gridX + diagX, gridY, mazeData) &&
+            this.canMoveTo(gridX, gridY + diagY, mazeData) &&
+            this.canMoveTo(gridX + diagX, gridY + diagY, mazeData)) {
+          moveX = (leftPressed ? -1 : 1) * PLAYER_SPEED * (delta / 1000);
+          moveY = (upPressed ? -1 : 1) * PLAYER_SPEED * (delta / 1000);
+        }
+      }
+    }
+
+    // Apply movement
+    if (moveX !== 0 || moveY !== 0) {
+      const newX = this.player.x + moveX;
+      const newY = this.player.y + moveY;
+
+      // Prevent player from moving into HUD area (HUD is at y=8, height=32)
+      const hudBottom = 8 + 32; // 40px
+      if (newY - 6 >= hudBottom) { // Player sprite is 12px tall, check center point
+        this.player.x = newX;
+        this.player.y = newY;
+      } else {
+        // Only allow horizontal movement if vertical would overlap HUD
+        this.player.x = newX;
+        // Keep vertical position unchanged
+      }
+
+      // Update player position in game state (grid coordinates)
+      const newGridX = Math.floor((this.player.x - offsetX) / TILE_SIZE);
+      const newGridY = Math.floor((this.player.y - offsetY) / TILE_SIZE);
+      this.gameState.player_position.x = newGridX;
+      this.gameState.player_position.y = newGridY;
+
+      // Check for coin collection at new position
+      this.checkCoinCollection(newGridX, newGridY);
+
+      // Check for exit reached
+      this.checkExitReached(newGridX, newGridY);
+
+      // Face direction of movement (simple color change for now)
+      this.updatePlayerDirection(moveX, moveY);
+    }
+  }
+
+  private canMoveTo(gridX: number, gridY: number, mazeData: any): boolean {
+    // Check bounds
+    if (gridX < 0 || gridX >= mazeData.width || gridY < 0 || gridY >= mazeData.height) {
+      return false;
+    }
+
+    // Check if tile is a wall (1 = wall, 0 = floor)
+    return mazeData.grid[gridY][gridX] === 0;
+  }
+
+  private checkCoinCollection(gridX: number, gridY: number): void {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.coin_positions) return;
+
+    // Find coin at this position
+    const coin = mazeData.coin_positions.find((coin: any) => coin.x === gridX && coin.y === gridY);
+    if (coin) {
+      this.collectCoin(coin.id);
+    }
+  }
+
+  private checkExitReached(gridX: number, gridY: number): void {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.exit_position) return;
+
+    // Check if player reached the exit position
+    if (gridX === mazeData.exit_position.x && gridY === mazeData.exit_position.y) {
+      this.completeLevel();
+    }
+  }
+
+  private completeLevel(): void {
+    // Stop the timer
+    if (this.timerEvent) {
+      this.timerEvent.destroy();
+      this.timerEvent = null;
+    }
+
+    // Play win sound effect (only if sfx_volume > 0)
+    if (this.winSound && this.settings.sfx_volume > 0) {
+      this.winSound.play({
+        volume: this.settings.sfx_volume
+      });
+    }
+
+    // Check if this is a new high score
+    const existingHighScores = getHighScores();
+    const isNewHighScore = existingHighScores.length === 0 ||
+      this.gameState.score > existingHighScores[0].score;
+
+    // If it's a new high score, save it to localStorage
+    if (isNewHighScore) {
+      saveHighScore(this.gameState.score, this.gameState.current_level);
+    }
+
+    // Transition to LevelComplete scene with final score
+    this.scene.start('LevelComplete', {
+      score: this.gameState.score
+    });
+  }
+
+  private gameOver(): void {
+    // Stop the timer
+    if (this.timerEvent) {
+      this.timerEvent.destroy();
+      this.timerEvent = null;
+    }
+
+    // Play lose sound effect (only if sfx_volume > 0)
+    if (this.loseSound && this.settings.sfx_volume > 0) {
+      this.loseSound.play({
+        volume: this.settings.sfx_volume
+      });
+    }
+
+    // Disable input to stop game state updates
+    this.disableInput();
+
+    // Transition to GameOver scene with final score
+    this.scene.start('GameOver', {
+      score: this.gameState.score
+    });
+  }
+
+  private disableInput(): void {
+    // Disable cursors and WASD keys to stop player movement
+    if (this.cursors) {
+      // Phaser doesn't have a direct disable method, so we'll set a flag
+      (this.cursors as any).disabled = true;
+    }
+    if (this.wasdKeys) {
+      Object.values(this.wasdKeys).forEach((key: Phaser.Input.Keyboard.Key) => {
+        (key as any).disabled = true;
+      });
+    }
+  }
+
+  private collectCoin(coinId: string): void {
+    // Check if coin has already been collected
+    if (this.gameState.coins_collected.includes(coinId)) {
+      console.warn(`Coin ${coinId} already collected.`);
+      return;
+    }
+
+    // Add coin to collected array
+    this.gameState.coins_collected.push(coinId);
+
+    // Increment score
+    this.gameState.score += 1;
+
+    // Play coin collection sound effect (only if sfx_volume > 0)
+    if (this.coinSound && this.settings.sfx_volume > 0) {
+      this.coinSound.play({
+        volume: this.settings.sfx_volume
+      });
+    }
+
+    // Remove coin from visual display
+    this.removeCoinFromDisplay(coinId);
+
+    // Update UI to reflect new score
+    this.updateScoreDisplay();
+  }
+
+  private removeCoinFromDisplay(coinId: string): void {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.coin_positions) return;
+
+    // Find the coin position
+    const coinPosition = mazeData.coin_positions.find((coin: any) => coin.id === coinId);
+    if (!coinPosition) return;
+
+    const TILE_SIZE = 16;
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+
+    // Calculate pixel position
+    const pixelX = offsetX + coinPosition.x * TILE_SIZE + TILE_SIZE / 2;
+    const pixelY = offsetY + coinPosition.y * TILE_SIZE + TILE_SIZE / 2;
+
+    // Find and remove the coin sprite
+    const coinSprite = this.children.getAll().find(child =>
+      child instanceof Phaser.GameObjects.Rectangle &&
+      child.x === pixelX &&
+      child.y === pixelY &&
+      (child as Phaser.GameObjects.Rectangle).fillColor === 0xf1c40f // gold color
+    ) as Phaser.GameObjects.Rectangle;
+
+    if (coinSprite) {
+      coinSprite.destroy();
+    }
+  }
+
+  private updatePlayerDirection(moveX: number, moveY: number) {
+    // Simple direction indication with color changes
+    // This could be enhanced with actual sprite animations later
+    if (!this.player) return;
+
+    // Default color
+    let color = 0xe74c3c; // red
+
+    if (moveX < 0) {
+      color = 0x3498db; // blue for left
+    } else if (moveX > 0) {
+      color = 0xe67e22; // orange for right
+    } else if (moveY < 0) {
+      color = 0x9b59b6; // purple for up
+    } else if (moveY > 0) {
+      color = 0x2ecc71; // green for down
+    }
+
+    // For diagonal, use a different shade
+    if (moveX !== 0 && moveY !== 0) {
+      color = 0xf39c12; // yellow for diagonal
+    }
+
+    this.player.setFillStyle(color);
+  }
+
+  private createUI() {
+    try {
+      // HUD configuration
+      const HUD_Y = 8;
+      const HUD_HEIGHT = 32;
+      const HUD_PADDING = 8;
+      const HUD_WIDTH = this.cameras.main.width;
+
+      // Create HUD background
+      const hudBackground = this.add.graphics();
+      hudBackground.fillStyle(0x1E293B, 0.8); // #1E293B with 80% opacity
+      hudBackground.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 4); // rounded corners 4px
+      hudBackground.setDepth(100); // Above game elements
+
+      // Format initial time as MM:SS
+      const minutes = Math.floor(this.gameState.time_remaining / 60);
+      const seconds = this.gameState.time_remaining % 60;
+      const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+      // Create timer text on the left side within HUD
+      const timerText = this.add.text(HUD_PADDING, HUD_Y + HUD_PADDING, `Time: ${formattedTime}`, {
+        fontSize: '16px',
+        color: '#ffffff'
+      });
+      timerText.setDepth(101); // Above HUD background
+
+      // Create coin counter on the right side within HUD
+      const coinText = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
+        fontSize: '16px',
+        color: '#FBBF24'
+      });
+      coinText.setOrigin(1, 0); // Right-align the text
+      coinText.setDepth(101); // Above HUD background
+
+      // Store HUD height for maze positioning
+      (this as any).hudHeight = HUD_HEIGHT + HUD_Y;
+    } catch (error) {
+      console.error('HUD rendering failed.');
+      // Continue game without HUD
+      (this as any).hudHeight = 0; // Default to no HUD offset
+    }
+  }
+
+  private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number } {
+    const TILE_SIZE = 16;
+    const mazePixelWidth = mazeData.width * TILE_SIZE;
+    const mazePixelHeight = mazeData.height * TILE_SIZE;
+
+    // Get available game area height (below HUD)
+    const hudHeight = (this as any).hudHeight || 0;
+    const availableHeight = this.cameras.main.height - hudHeight;
+
+    // Center maze horizontally in full width
+    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+
+    // Center maze vertically in the available space below HUD
+    const offsetY = hudHeight + (availableHeight - mazePixelHeight) / 2;
+
+    // Check for overlap and adjust if necessary
+    if (offsetY < hudHeight) {
+      console.warn('HUD overlap detected; adjusting camera offset.');
+      return { offsetX, offsetY: hudHeight + 8 }; // Add margin below HUD
+    }
+
+    return { offsetX, offsetY };
+  }
+
+  private renderMaze() {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData) return;
+
+    const TILE_SIZE = 16; // 16x16 pixels per tile
+    const { grid, width, height, start_position } = mazeData;
+
+    // Get maze offsets accounting for HUD space
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+
+    // Render each tile
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const tileValue = grid[y][x];
+        const pixelX = offsetX + x * TILE_SIZE + TILE_SIZE / 2;
+        const pixelY = offsetY + y * TILE_SIZE + TILE_SIZE / 2;
+
+        if (tileValue === 1) {
+          // Wall tile - solid block
+          this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0x34495e)
+            .setStrokeStyle(1, 0x2c3e50);
+        } else {
+          // Floor tile - passable area
+          this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0x95a5a6)
+            .setStrokeStyle(1, 0x7f8c8d);
+        }
+      }
+    }
+
+    // Mark start position with different color
+    const startPixelX = offsetX + start_position.x * TILE_SIZE + TILE_SIZE / 2;
+    const startPixelY = offsetY + start_position.y * TILE_SIZE + TILE_SIZE / 2;
+    this.add.rectangle(startPixelX, startPixelY, TILE_SIZE, TILE_SIZE, 0x27ae60)
+      .setStrokeStyle(2, 0x229954);
+  }
+
+  private renderCoins() {
+    const mazeData = (this.gameState as any).mazeData;
+    if (!mazeData || !mazeData.coin_positions) return;
+
+    const TILE_SIZE = 16; // 16x16 pixels per tile
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+
+    // Render each coin
+    for (const coin of mazeData.coin_positions) {
+      const pixelX = offsetX + coin.x * TILE_SIZE + TILE_SIZE / 2;
+      const pixelY = offsetY + coin.y * TILE_SIZE + TILE_SIZE / 2;
+
+      // Create 16x16 coin sprite with gold color
+      this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
+        .setStrokeStyle(1, 0xf39c12);
+    }
+  }
+
+  private setupTimer() {
+    try {
+      // Create countdown timer
+      this.timerEvent = this.time.addEvent({
+        delay: 1000, // 1 second
+        callback: this.updateTimer,
+        callbackScope: this,
+        loop: true
+      });
+    } catch (error) {
+      console.error('Timer initialization failed; using default 60s.');
+      this.gameState.time_remaining = 60;
+      this.updateTimerDisplay();
+    }
+  }
+
+  private updateTimer() {
+    this.gameState.time_remaining--;
+    if (this.gameState.time_remaining <= 0) {
+      // Time's up - trigger game over
+      this.timerEvent?.destroy();
+      this.gameState.time_remaining = 0;
+      this.gameOver();
+    }
+    // Update UI
+    this.updateTimerDisplay();
+  }
+
+  private updateTimerDisplay() {
+    // Find and update timer text
+    const timerText = this.children.getAll().find(child =>
+      child instanceof Phaser.GameObjects.Text &&
+      (child as Phaser.GameObjects.Text).text.startsWith('Time:')
+    ) as Phaser.GameObjects.Text;
+
+    if (timerText) {
+      // Format time as MM:SS
+      const minutes = Math.floor(this.gameState.time_remaining / 60);
+      const seconds = this.gameState.time_remaining % 60;
+      const formattedTime = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+
+      // Change color to red when less than 10 seconds remaining, otherwise white
+      const color = this.gameState.time_remaining < 10 ? '#EF4444' : '#ffffff';
+      timerText.setColor(color);
+
+      timerText.setText(`Time: ${formattedTime}`);
+    }
+  }
+
+  private updateScoreDisplay() {
+    // Find and update coin counter text
+    const coinText = this.children.getAll().find(child =>
+      child instanceof Phaser.GameObjects.Text &&
+      (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
+    ) as Phaser.GameObjects.Text;
+
+    if (coinText) {
+      coinText.setText(`Coins: ${this.gameState.score}`);
+    }
+  }
+
+  private setupTestSeam() {
+    const mazeData = (this.gameState as any).mazeData;
+
+    window.__TEST__ = {
+      sceneKey: this.scene.key,
+      gameState: () => this.gameState,
+      commands: {
+        getGameState: () => this.gameState,
+        getCurrentLevel: () => this.gameState.current_level,
+        getScore: () => this.gameState.score,
+        getTimeRemaining: () => this.gameState.time_remaining,
+        getTimerColor: () => {
+          const timerText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Time:')
+          ) as Phaser.GameObjects.Text;
+          return timerText ? timerText.style.color : null;
+        },
+        getTimerText: () => {
+          const timerText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Time:')
+          ) as Phaser.GameObjects.Text;
+          return timerText ? timerText.text : null;
+        },
+        getCoinsCollected: () => this.gameState.coins_collected,
+        getCoinCount: () => this.gameState.score,
+        getCoinDisplayText: () => {
+          const coinText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
+          ) as Phaser.GameObjects.Text;
+          return coinText ? coinText.text : null;
+        },
+        getCoinDisplayColor: () => {
+          const coinText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
+          ) as Phaser.GameObjects.Text;
+          return coinText ? coinText.style.color : null;
+        },
+        getMazeSeed: () => this.gameState.maze_seed,
+        getMazeData: () => mazeData,
+        setTimer: (seconds: number) => {
+          this.gameState.time_remaining = seconds;
+          this.updateTimerDisplay();
+        },
+        getMazeDimensions: () => ({
+          width: mazeData?.width || 0,
+          height: mazeData?.height || 0,
+          tileSize: 16
+        }),
+        getTileAt: (x: number, y: number) => {
+          if (!mazeData || x < 0 || x >= mazeData.width || y < 0 || y >= mazeData.height) {
+            return null;
+          }
+          return mazeData.grid[y][x]; // 0 = floor, 1 = wall
+        },
+        getStartPosition: () => mazeData?.start_position || null,
+        getExitPosition: () => mazeData?.exit_position || null,
+        getCoinPositions: () => mazeData?.coin_positions || [],
+        isCoinAt: (gridX: number, gridY: number) => {
+          return mazeData?.coin_positions?.some((coin: any) => coin.x === gridX && coin.y === gridY) || false;
+        },
+        collectCoinAt: (gridX: number, gridY: number) => {
+          const coin = mazeData?.coin_positions?.find((coin: any) => coin.x === gridX && coin.y === gridY);
+          if (coin) {
+            this.collectCoin(coin.id);
+            return true;
+          }
+          return false;
+        },
+        hasCoinBeenCollected: (coinId: string) => {
+          return this.gameState.coins_collected.includes(coinId);
+        },
+        // Player-specific commands
+        getPlayerPosition: () => this.gameState.player_position,
+        getPlayerPixelPosition: () => ({
+          x: this.player?.x || 0,
+          y: this.player?.y || 0
+        }),
+        canPlayerMoveTo: (gridX: number, gridY: number) => this.canMoveTo(gridX, gridY, mazeData),
+        setPlayerPosition: (gridX: number, gridY: number) => {
+          if (this.player && this.canMoveTo(gridX, gridY, mazeData)) {
+            const TILE_SIZE = 16;
+            const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+            this.player.x = offsetX + gridX * TILE_SIZE + TILE_SIZE / 2;
+            this.player.y = offsetY + gridY * TILE_SIZE + TILE_SIZE / 2;
+            this.gameState.player_position.x = gridX;
+            this.gameState.player_position.y = gridY;
+          }
+        },
+
+        // Level completion commands
+        movePlayerToExit: () => {
+          if (mazeData?.exit_position) {
+            const { x, y } = mazeData.exit_position;
+            // Use the public setPlayerPosition command
+            if (this.player && this.canMoveTo(x, y, mazeData)) {
+              const TILE_SIZE = 16;
+              const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+              this.player.x = offsetX + x * TILE_SIZE + TILE_SIZE / 2;
+              this.player.y = offsetY + y * TILE_SIZE + TILE_SIZE / 2;
+              this.gameState.player_position.x = x;
+              this.gameState.player_position.y = y;
+              // Manually trigger exit check since movement doesn't call checkExitReached
+              this.checkExitReached(x, y);
+            }
+          }
+        },
+        triggerLevelComplete: () => {
+          this.completeLevel();
+        },
+        isLevelCompleted: () => {
+          // Check if we're currently transitioning to level complete
+          return this.scene.key !== 'GameScene';
+        },
+
+        // Game over commands
+        triggerGameOver: () => {
+          this.gameOver();
+        },
+
+        isGameOver: () => {
+          // Check if game over has been triggered (input disabled)
+          return this.isInputDisabled();
+        },
+
+        getGameOverTriggered: () => {
+          // Check if we're currently transitioning to game over
+          return this.scene.key !== 'GameScene';
+        },
+
+        // Control scheme commands
+        getControlScheme: () => {
+          return this.settings.control_scheme;
+        },
+
+        // Test movement with specific key presses
+        testKeyPress: (keyName: string) => {
+          let isPressed = false;
+
+          switch (keyName.toLowerCase()) {
+            case 'w':
+              isPressed = this.wasdKeys?.W.isDown || false;
+              break;
+            case 'a':
+              isPressed = this.wasdKeys?.A.isDown || false;
+              break;
+            case 's':
+              isPressed = this.wasdKeys?.S.isDown || false;
+              break;
+            case 'd':
+              isPressed = this.wasdKeys?.D.isDown || false;
+              break;
+            case 'arrowup':
+            case 'uparrow':
+              isPressed = this.cursors?.up.isDown || false;
+              break;
+            case 'arrowdown':
+            case 'downarrow':
+              isPressed = this.cursors?.down.isDown || false;
+              break;
+            case 'arrowleft':
+            case 'leftarrow':
+              isPressed = this.cursors?.left.isDown || false;
+              break;
+            case 'arrowright':
+            case 'rightarrow':
+              isPressed = this.cursors?.right.isDown || false;
+              break;
+          }
+
+          return isPressed;
+        },
+
+        // Simulate key press for testing (programmatically trigger movement)
+        simulateKeyPress: (keyName: string) => {
+          if (!this.player) return false;
+
+          const originalPosition = { x: this.gameState.player_position.x, y: this.gameState.player_position.y };
+          const mazeData = (this.gameState as any).mazeData;
+
+          if (!mazeData) return false;
+
+          let targetX = originalPosition.x;
+          let targetY = originalPosition.y;
+
+          // Determine movement based on key and control scheme
+          if (this.settings.control_scheme === 'wasd') {
+            switch (keyName.toLowerCase()) {
+              case 'w': targetY = originalPosition.y - 1; break;
+              case 's': targetY = originalPosition.y + 1; break;
+              case 'a': targetX = originalPosition.x - 1; break;
+              case 'd': targetX = originalPosition.x + 1; break;
+            }
+          } else { // arrows
+            switch (keyName.toLowerCase()) {
+              case 'arrowup':
+              case 'uparrow':
+                targetY = originalPosition.y - 1; break;
+              case 'arrowdown':
+              case 'downarrow':
+                targetY = originalPosition.y + 1; break;
+              case 'arrowleft':
+              case 'leftarrow':
+                targetX = originalPosition.x - 1; break;
+              case 'arrowright':
+              case 'rightarrow':
+                targetX = originalPosition.x + 1; break;
+            }
+          }
+
+          // Check if movement is valid
+          if (this.canMoveTo(targetX, targetY, mazeData)) {
+            // Apply movement
+            const TILE_SIZE = 16;
+            const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+            this.player.x = offsetX + targetX * TILE_SIZE + TILE_SIZE / 2;
+            this.player.y = offsetY + targetY * TILE_SIZE + TILE_SIZE / 2;
+            this.gameState.player_position.x = targetX;
+            this.gameState.player_position.y = targetY;
+
+            // Check for coin collection and exit
+            this.checkCoinCollection(targetX, targetY);
+            this.checkExitReached(targetX, targetY);
+
+            // Update direction indicator
+            const moveX = targetX - originalPosition.x;
+            const moveY = targetY - originalPosition.y;
+            this.updatePlayerDirection(moveX, moveY);
+
+            return true; // Movement successful
+          }
+
+          return false; // Movement blocked
+        },
+
+        // Audio test commands
+        playCoinSound: () => {
+          if (this.coinSound && this.settings.sfx_volume > 0) {
+            this.coinSound.play({
+              volume: this.settings.sfx_volume
+            });
+            return true;
+          }
+          return false;
+        },
+
+        playWinSound: () => {
+          if (this.winSound && this.settings.sfx_volume > 0) {
+            this.winSound.play({
+              volume: this.settings.sfx_volume
+            });
+            return true;
+          }
+          return false;
+        },
+
+        playLoseSound: () => {
+          if (this.loseSound && this.settings.sfx_volume > 0) {
+            this.loseSound.play({
+              volume: this.settings.sfx_volume
+            });
+            return true;
+          }
+          return false;
+        },
+
+        getSfxVolume: () => {
+          return this.settings.sfx_volume;
+        },
+
+        setSfxVolume: (volume: number) => {
+          this.settings.sfx_volume = Math.max(0, Math.min(1, volume));
+        },
+
+        isCoinSoundLoaded: () => {
+          return this.coinSound !== null;
+        },
+
+        isWinSoundLoaded: () => {
+          return this.winSound !== null;
+        },
+
+        isLoseSoundLoaded: () => {
+          return this.loseSound !== null;
+        },
+
+        getCoinSoundState: () => {
+          if (!this.coinSound) return null;
+          return {
+            isPlaying: this.coinSound.isPlaying,
+            volume: (this.coinSound as any).volume,
+            key: this.coinSound.key
+          };
+        },
+
+        getWinSoundState: () => {
+          if (!this.winSound) return null;
+          return {
+            isPlaying: this.winSound.isPlaying,
+            volume: (this.winSound as any).volume,
+            key: this.winSound.key
+          };
+        },
+
+        getLoseSoundState: () => {
+          if (!this.loseSound) return null;
+          return {
+            isPlaying: this.loseSound.isPlaying,
+            volume: (this.loseSound as any).volume,
+            key: this.loseSound.key
+          };
+        },
+
+        triggerCoinCollection: (coinId?: string) => {
+          // Use a default coin ID if not provided
+          const testCoinId = coinId || 'test-coin-0';
+          this.collectCoin(testCoinId);
+          return true;
+        },
+
+        // Background music test commands
+        playBackgroundMusic: () => {
+          if (this.backgroundMusic && this.settings.music_volume > 0) {
+            this.backgroundMusic.play();
+            return true;
+          }
+          return false;
+        },
+
+        stopBackgroundMusic: () => {
+          if (this.backgroundMusic) {
+            this.backgroundMusic.stop();
+            return true;
+          }
+          return false;
+        },
+
+        getMusicVolume: () => {
+          return this.settings.music_volume;
+        },
+
+        setMusicVolume: (volume: number) => {
+          this.settings.music_volume = Math.max(0, Math.min(1, volume));
+          if (this.backgroundMusic) {
+            (this.backgroundMusic as any).volume = this.settings.music_volume;
+          }
+        },
+
+        isBackgroundMusicLoaded: () => {
+          return this.backgroundMusic !== null;
+        },
+
+        isBackgroundMusicPlaying: () => {
+          return this.backgroundMusic?.isPlaying || false;
+        },
+
+        getBackgroundMusicState: () => {
+          if (!this.backgroundMusic) return null;
+          return {
+            isPlaying: this.backgroundMusic.isPlaying,
+            volume: (this.backgroundMusic as any).volume,
+            key: this.backgroundMusic.key,
+            loop: (this.backgroundMusic as any).loop
+          };
+        }
+      }
+    };
+  }
+
+  shutdown() {
+    // Clean up resources
+    if (this.timerEvent) {
+      this.timerEvent.destroy();
+      this.timerEvent = null;
+    }
+  }
+}
