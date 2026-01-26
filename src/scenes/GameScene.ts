@@ -1,5 +1,5 @@
 import { GameState } from '../types/GameState';
-import { generateMaze } from '../utils/mazeGenerator';
+import { generateMaze, generateFallbackMaze } from '../utils/mazeGenerator';
 import { saveHighScore, getHighScores } from '../utils/highScoreStorage';
 import { loadSettings } from '../utils/settingsStorage';
 import { Settings } from '../types/Settings';
@@ -34,6 +34,16 @@ export class GameScene extends Phaser.Scene {
     this.load.audio('levelWin', 'assets/audio/levelWin.mp3');
     this.load.audio('levelLose', 'assets/audio/levelLose.mp3');
     this.load.audio('backgroundMusic', 'assets/audio/backgroundMusic.mp3');
+
+    // Load player sprite - try to load the generated directional sprites, fallback handled in createPlayer
+    try {
+      this.load.image('playerSouth', 'assets/sprites/player-south.png');
+      this.load.image('playerWest', 'assets/sprites/player-west.png');
+      this.load.image('playerEast', 'assets/sprites/player-east.png');
+      this.load.image('playerNorth', 'assets/sprites/player-north.png');
+    } catch (error) {
+      console.warn('Player sprite load failed; will use placeholder rectangle.');
+    }
   }
 
   create(data?: any) {
@@ -54,8 +64,17 @@ export class GameScene extends Phaser.Scene {
     if (data?.mazeData) {
       (this.gameState as any).mazeData = data.mazeData;
     } else {
-      const mazeData = generateMaze(this.gameState.maze_seed);
-      (this.gameState as any).mazeData = mazeData;
+      try {
+        const mazeData = generateMaze(this.gameState.maze_seed);
+        (this.gameState as any).mazeData = mazeData;
+      } catch (error) {
+        console.error('Critical maze generation failure:', error);
+        // Generate a basic fallback maze to prevent game crash
+        const fallbackMazeData = generateFallbackMaze();
+        (this.gameState as any).mazeData = fallbackMazeData;
+        // Reset seed to avoid future issues
+        this.gameState.maze_seed = Math.floor(Math.random() * 1000000);
+      }
     }
 
     // Initialize audio
@@ -86,6 +105,9 @@ export class GameScene extends Phaser.Scene {
 
     // Set up test seam
     this.setupTestSeam();
+
+    // Verify canvas centering
+    this.verifyCanvasCentering();
   }
 
   update(_time: number, delta: number) {
@@ -98,6 +120,68 @@ export class GameScene extends Phaser.Scene {
 
   private isInputDisabled(): boolean {
     return (this.cursors as any)?.disabled === true;
+  }
+
+  private verifyCanvasCentering(): void {
+    try {
+      // Get the game canvas element
+      const canvas = this.game.canvas as HTMLCanvasElement;
+      if (!canvas) return;
+
+      // Get viewport dimensions
+      const viewportWidth = window.innerWidth;
+      const viewportHeight = window.innerHeight;
+
+      // Get canvas bounding rectangle
+      const rect = canvas.getBoundingClientRect();
+
+      // For centering verification with flexbox:
+      // - When canvas fits: should be centered in viewport
+      // - When canvas is larger: flexbox centers as much as possible (may be at viewport edges)
+      // We consider centering successful if the canvas is positioned reasonably within the viewport
+      const tolerance = 10; // pixels - more lenient for flexbox behavior
+
+      const canvasFitsHorizontally = rect.width <= viewportWidth;
+      const canvasFitsVertically = rect.height <= viewportHeight;
+
+      let centeringFailed = false;
+
+      // Check horizontal positioning
+      if (canvasFitsHorizontally) {
+        // Should be centered horizontally
+        const expectedLeft = (viewportWidth - rect.width) / 2;
+        if (Math.abs(rect.left - expectedLeft) > tolerance) {
+          centeringFailed = true;
+        }
+      } else {
+        // Canvas wider than viewport - flexbox will position it to show as much as possible
+        // This is acceptable centering behavior
+      }
+
+      // Check vertical positioning
+      if (canvasFitsVertically) {
+        // Should be centered vertically
+        const expectedTop = (viewportHeight - rect.height) / 2;
+        if (Math.abs(rect.top - expectedTop) > tolerance) {
+          centeringFailed = true;
+        }
+      } else {
+        // Canvas taller than viewport - flexbox will position it to show as much as possible
+        // This is acceptable centering behavior
+      }
+
+      // Additional check: canvas should not be completely outside viewport bounds
+      if (rect.right < -tolerance || rect.left > viewportWidth + tolerance ||
+          rect.bottom < -tolerance || rect.top > viewportHeight + tolerance) {
+        centeringFailed = true;
+      }
+
+      if (centeringFailed) {
+        console.warn('Game canvas centering failed; using default positioning.');
+      }
+    } catch (error) {
+      console.warn('Game canvas centering failed; using default positioning.');
+    }
   }
 
   private createBackground() {
@@ -117,9 +201,25 @@ export class GameScene extends Phaser.Scene {
     const startX = offsetX + mazeData.start_position.x * TILE_SIZE + TILE_SIZE / 2;
     const startY = offsetY + mazeData.start_position.y * TILE_SIZE + TILE_SIZE / 2;
 
-    // Create a simple colored rectangle as player sprite (12x12 to fit within tile)
-    this.player = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
-    this.player.setStrokeStyle(1, 0xc0392b);
+    // Try to use sprite, fallback to rectangle if sprite not available
+    try {
+      // Check if directional sprites were loaded successfully
+      if (this.textures.exists('playerSouth')) {
+        // Use sprite with directional textures
+        this.player = this.add.sprite(startX, startY, 'playerSouth');
+        // Scale sprite to fit within tile (32px sprite -> 12px display)
+        this.player.setScale(12/32);
+        // Set origin to center for proper positioning
+        this.player.setOrigin(0.5, 0.5);
+      } else {
+        throw new Error('Sprites not loaded');
+      }
+    } catch (error) {
+      console.warn('Player sprite generation failed; using placeholder.');
+      // Fallback: Create a simple colored rectangle as player sprite (12x12 to fit within tile)
+      this.player = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
+      this.player.setStrokeStyle(1, 0xc0392b);
+    }
 
     // Update player position in game state
     this.gameState.player_position.x = mazeData.start_position.x;
@@ -421,29 +521,51 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updatePlayerDirection(moveX: number, moveY: number) {
-    // Simple direction indication with color changes
-    // This could be enhanced with actual sprite animations later
     if (!this.player) return;
 
-    // Default color
-    let color = 0xe74c3c; // red
+    // Check if player is a sprite (has directional textures) or rectangle (fallback)
+    if (this.player instanceof Phaser.GameObjects.Sprite) {
+      // Use directional sprite textures
+      let textureKey = 'playerSouth'; // default: south
 
-    if (moveX < 0) {
-      color = 0x3498db; // blue for left
-    } else if (moveX > 0) {
-      color = 0xe67e22; // orange for right
-    } else if (moveY < 0) {
-      color = 0x9b59b6; // purple for up
-    } else if (moveY > 0) {
-      color = 0x2ecc71; // green for down
+      if (moveX < 0) {
+        textureKey = 'playerWest'; // west
+      } else if (moveX > 0) {
+        textureKey = 'playerEast'; // east
+      } else if (moveY < 0) {
+        textureKey = 'playerNorth'; // north
+      } else if (moveY > 0) {
+        textureKey = 'playerSouth'; // south
+      }
+
+      // For diagonal movement, prioritize horizontal direction
+      if (moveX !== 0 && moveY !== 0) {
+        textureKey = moveX < 0 ? 'playerWest' : 'playerEast'; // west or east for diagonal
+      }
+
+      this.player.setTexture(textureKey);
+    } else {
+      // Fallback: Simple direction indication with color changes for rectangle
+      // Default color
+      let color = 0xe74c3c; // red
+
+      if (moveX < 0) {
+        color = 0x3498db; // blue for left
+      } else if (moveX > 0) {
+        color = 0xe67e22; // orange for right
+      } else if (moveY < 0) {
+        color = 0x9b59b6; // purple for up
+      } else if (moveY > 0) {
+        color = 0x2ecc71; // green for down
+      }
+
+      // For diagonal, use a different shade
+      if (moveX !== 0 && moveY !== 0) {
+        color = 0xf39c12; // yellow for diagonal
+      }
+
+      (this.player as Phaser.GameObjects.Rectangle).setFillStyle(color);
     }
-
-    // For diagonal, use a different shade
-    if (moveX !== 0 && moveY !== 0) {
-      color = 0xf39c12; // yellow for diagonal
-    }
-
-    this.player.setFillStyle(color);
   }
 
   private createUI() {
@@ -489,28 +611,45 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number } {
+  private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number; zoom: number } {
     const TILE_SIZE = 16;
-    const mazePixelWidth = mazeData.width * TILE_SIZE;
-    const mazePixelHeight = mazeData.height * TILE_SIZE;
+    const mazePixelWidth = mazeData.width * TILE_SIZE; // 336 pixels
+    const mazePixelHeight = mazeData.height * TILE_SIZE; // 336 pixels
 
-    // Get available game area height (below HUD)
+    // Get actual browser viewport dimensions
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+
+    // Get HUD height in pixels
     const hudHeight = (this as any).hudHeight || 0;
-    const availableHeight = this.cameras.main.height - hudHeight;
 
-    // Center maze horizontally in full width
-    const offsetX = (this.cameras.main.width - mazePixelWidth) / 2;
+    // Calculate available space for maze (viewport minus HUD)
+    const availableWidth = viewportWidth;
+    const availableHeight = viewportHeight - hudHeight;
 
-    // Center maze vertically in the available space below HUD
-    const offsetY = hudHeight + (availableHeight - mazePixelHeight) / 2;
+    // Calculate zoom to fit entire maze within viewport while maintaining aspect ratio
+    const widthRatio = availableWidth / mazePixelWidth;
+    const heightRatio = availableHeight / mazePixelHeight;
+    const zoom = Math.min(widthRatio, heightRatio, 1.0); // Don't zoom in beyond 100%
 
-    // Check for overlap and adjust if necessary
-    if (offsetY < hudHeight) {
-      console.warn('HUD overlap detected; adjusting camera offset.');
-      return { offsetX, offsetY: hudHeight + 8 }; // Add margin below HUD
+    // If zoom is less than 1.0, the viewport is too small
+    if (zoom < 1.0) {
+      console.warn('Viewport too small; scaling maze to fit.');
     }
 
-    return { offsetX, offsetY };
+    // Apply zoom to camera
+    this.cameras.main.setZoom(zoom);
+
+    // Center camera on maze center (maze is positioned at top-left of world coordinates)
+    const mazeCenterX = mazePixelWidth / 2;
+    const mazeCenterY = hudHeight + (mazePixelHeight / 2);
+    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
+
+    // For rendering purposes, maze is positioned at (0, hudHeight) in world coordinates
+    const offsetX = 0;
+    const offsetY = hudHeight;
+
+    return { offsetX, offsetY, zoom };
   }
 
   private renderMaze() {
@@ -520,7 +659,7 @@ export class GameScene extends Phaser.Scene {
     const TILE_SIZE = 16; // 16x16 pixels per tile
     const { grid, width, height, start_position } = mazeData;
 
-    // Get maze offsets accounting for HUD space
+    // Get maze offsets accounting for HUD space and camera zoom
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Render each tile
@@ -678,7 +817,18 @@ export class GameScene extends Phaser.Scene {
         getMazeDimensions: () => ({
           width: mazeData?.width || 0,
           height: mazeData?.height || 0,
-          tileSize: 16
+          tileSize: 16,
+          pixelWidth: (mazeData?.width || 0) * 16,
+          pixelHeight: (mazeData?.height || 0) * 16
+        }),
+        getCameraInfo: () => ({
+          zoom: this.cameras.main.zoom,
+          scrollX: this.cameras.main.scrollX,
+          scrollY: this.cameras.main.scrollY,
+          width: this.cameras.main.width,
+          height: this.cameras.main.height,
+          viewportWidth: this.cameras.main.displayWidth,
+          viewportHeight: this.cameras.main.displayHeight
         }),
         getTileAt: (x: number, y: number) => {
           if (!mazeData || x < 0 || x >= mazeData.width || y < 0 || y >= mazeData.height) {
@@ -948,6 +1098,43 @@ export class GameScene extends Phaser.Scene {
           // Use a default coin ID if not provided
           const testCoinId = coinId || 'test-coin-0';
           this.collectCoin(testCoinId);
+          return true;
+        },
+
+        // Maze generation error testing commands
+        forceMazeFailure: () => {
+          // Temporarily replace generateMaze to force failures for testing
+          const originalGenerateMaze = (window as any).originalGenerateMaze || generateMaze;
+          if (!(window as any).originalGenerateMaze) {
+            (window as any).originalGenerateMaze = generateMaze;
+          }
+
+          // Replace with a function that always returns unsolvable maze
+          (window as any).generateMaze = () => {
+            const WIDTH = 21;
+            const HEIGHT = 21;
+            const grid: number[][] = [];
+            for (let y = 0; y < HEIGHT; y++) {
+              grid[y] = new Array(WIDTH).fill(1); // All walls - unsolvable
+            }
+            return {
+              grid,
+              width: WIDTH,
+              height: HEIGHT,
+              coin_positions: [],
+              exit_position: { x: 19, y: 19 },
+              start_position: { x: 1, y: 1 }
+            };
+          };
+          return true;
+        },
+
+        restoreMazeGeneration: () => {
+          // Restore original maze generation
+          if ((window as any).originalGenerateMaze) {
+            (window as any).generateMaze = (window as any).originalGenerateMaze;
+            (window as any).originalGenerateMaze = null;
+          }
           return true;
         },
 
