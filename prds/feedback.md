@@ -1,3 +1,11 @@
-The game does not scale correctly. There are 3 screenshots /screenshots/screenshot_1.png, /screenshots/screenshot_2.png, , and /screenshots/screenshot_3.png. They are different browser window sizes and only at the smallest browser size, can you actually see the entire HUD. The rest have the HUD off the screen. Use the screenshot analyzer mcp to analyze them. The main menu does not have this scaling issue, so there is something different and misconfigured with the game scene itself. The game should be centered horizontilly and vertically on the browser page. the HUD should be above the maze and not coving it.
+In the game, it looks like the camera is following the player. this leads to the maze moving around the screen which is not the way it is supposed to work. the camera is supposed to stay static with the maze positioned at the center of the sceen. so the maze never moves. the player moves.
 
-I can not get the player to move with the arrow keys or the keyboard.
+the player graphic needs to change. it is super small compared to the rest of the game UI.
+
+the player sprite isn't positioned in the center of the maze tiles. it's like it's off set or something. when the player moves, the player sprite is almost in to the maze walls, and you have to account for that when you are trying to use the controls to move the player.
+
+the maze exit needs a graphic to show it. the user shouldn't have to guess and find where the exit is.
+
+the user does not have to collect all coins to finish the maze. the number of coins collected is the score for maze.
+
+in the settings screen, the controls and text are really messed up, text over controls, can't see what's being controlled.
