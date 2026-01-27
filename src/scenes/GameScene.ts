@@ -384,9 +384,9 @@ export class GameScene extends Phaser.Scene {
       const newX = this.player.x + moveX;
       const newY = this.player.y + moveY;
 
-      // Prevent player from moving into HUD area (HUD is at y=8, height=32)
-      const hudBottom = 8 + 32; // 40px
-      if (newY - 6 >= hudBottom) { // Player sprite is 12px tall, check center point
+    // Prevent player from moving into HUD area
+    const hudHeight = (this as any).hudHeight || 0;
+    if (newY - 6 >= hudHeight) { // Player sprite is 12px tall, check center point
         this.player.x = newX;
         this.player.y = newY;
         // Move glow sprite with player
@@ -807,6 +807,7 @@ export class GameScene extends Phaser.Scene {
       hudBackground.fillStyle(0x1E293B, 0.85); // Slightly more opaque for better contrast
       hudBackground.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 6); // Slightly more rounded corners
       hudBackground.setDepth(100); // Above game elements
+      hudBackground.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
       // Format initial time as MM:SS
       const minutes = Math.floor(this.gameState.time_remaining / 60);
@@ -819,6 +820,7 @@ export class GameScene extends Phaser.Scene {
         color: '#F8FAFC'
       });
       timerText.setDepth(101); // Above HUD background
+      timerText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
       // Create coin counter in the middle within HUD (showing progress format)
       const mazeData = (this.gameState as any).mazeData;
@@ -829,6 +831,7 @@ export class GameScene extends Phaser.Scene {
       });
       coinText.setOrigin(0.5, 0); // Center-align the text
       coinText.setDepth(101); // Above HUD background
+      coinText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
       // Calculate button positions with proper spacing
       const buttonSpacing = 16; // Space between buttons
@@ -846,6 +849,7 @@ export class GameScene extends Phaser.Scene {
       });
       restartButton.setOrigin(1, 0); // Right-align the text
       restartButton.setDepth(101); // Above HUD background
+      restartButton.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
       restartButton.setInteractive({ useHandCursor: true });
 
       // Add hover effects to restart button
@@ -866,6 +870,7 @@ export class GameScene extends Phaser.Scene {
       });
       mainMenuButton.setOrigin(1, 0); // Right-align the text
       mainMenuButton.setDepth(101); // Above HUD background
+      mainMenuButton.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
       mainMenuButton.setInteractive({ useHandCursor: true });
 
       // Add hover effects to main menu button
@@ -886,6 +891,7 @@ export class GameScene extends Phaser.Scene {
       });
       objectiveText.setOrigin(0.5, 0); // Center-align the text
       objectiveText.setDepth(101); // Above HUD background
+      objectiveText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
       // Store HUD height for maze positioning (include objective text height)
       (this as any).hudHeight = HUD_HEIGHT + HUD_Y + 24; // Add space for objective text
