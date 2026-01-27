@@ -9,25 +9,84 @@
             margin: 0;
             padding: 0;
             background: #000;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
             font-family: Arial, sans-serif;
         }
 
         #game-container {
-            position: relative;
+            position: absolute;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
         }
 
         canvas {
             display: block;
-            margin: 0 auto;
+            width: 100% !important;
+            height: 100% !important;
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
         }
     </style>
 </head>
 <body>
     <div id="game-container"></div>
+    <script>
+        // Game scaling logic to fill 70-80% of screen space
+        function scaleGameContainer() {
+            const container = document.getElementById('game-container');
+            const canvas = container.querySelector('canvas');
+
+            if (!canvas) return;
+
+            const viewportWidth = window.innerWidth;
+            const viewportHeight = window.innerHeight;
+
+            // Calculate scale to fill viewport while maintaining aspect ratio
+            const scaleX = viewportWidth / 800;
+            const scaleY = viewportHeight / 600;
+
+            // Use the smaller scale to maintain aspect ratio and fit within viewport
+            // This will make the game as large as possible while fitting
+            const scale = Math.min(scaleX, scaleY);
+
+            // Apply scaling to canvas directly
+            canvas.style.transform = `scale(${scale})`;
+            canvas.style.transformOrigin = 'center';
+        }
+
+        // Scale on load and resize
+        window.addEventListener('load', scaleGameContainer);
+        window.addEventListener('resize', scaleGameContainer);
+
+        // Scale immediately in case canvas exists
+        scaleGameContainer();
+
+        // Also scale when canvas is created (Phaser creates canvas dynamically)
+        const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                mutation.addedNodes.forEach((node) => {
+                    if (node.tagName === 'CANVAS') {
+                        // Small delay to ensure Phaser has set up the canvas
+                        setTimeout(scaleGameContainer, 100);
+                    }
+                });
+            });
+        });
+
+        const container = document.getElementById('game-container');
+        if (container) {
+            observer.observe(container, {
+                childList: true,
+                subtree: true
+            });
+        }
+    </script>
     <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

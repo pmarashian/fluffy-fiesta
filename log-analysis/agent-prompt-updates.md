@@ -51,6 +51,64 @@ MANDATORY WORKFLOW - DO NOT SKIP:
 
 ---
 
+### 3.1.1 Web Search Fallback for Insufficient Skills
+
+**Priority:** High  
+**Category:** Process Compliance
+
+**Current Issue:**
+When skills don't provide sufficient detail, agents implement incorrect solutions instead of searching for official documentation.
+
+**Recommended Addition:**
+
+```markdown
+WHEN SKILLS DON'T PROVIDE SUFFICIENT GUIDANCE:
+
+1. Skills are the primary source - always check skills first
+2. If skill guidance is insufficient or unclear:
+   - Search official framework documentation using mcp_web_fetch
+   - Search Stack Overflow for common patterns
+   - Check GitHub issues/discussions for edge cases
+
+3. Web Search Workflow:
+   a. Identify the framework/technology (e.g., "Phaser 3", "React", "TypeScript")
+   b. Identify the specific feature/API (e.g., "Scale Manager", "Hooks", "Generics")
+   c. Search official docs: Use mcp_web_fetch for framework documentation URLs
+   d. Search community: Look for "[Framework] [feature] best practices" patterns
+   e. Verify solution against official documentation before implementing
+
+4. Common Documentation URLs:
+   - Phaser 3: https://photonstorm.github.io/phaser3-docs/
+   - React: https://react.dev/
+   - TypeScript: https://www.typescriptlang.org/docs/
+   - MDN Web Docs: https://developer.mozilla.org/
+
+5. Never fall back to anti-patterns:
+   - If official docs aren't immediately available, search more specifically
+   - Don't implement manual workarounds when framework provides built-in solutions
+   - Ask for clarification if documentation is unclear
+```
+
+**Rationale:**
+
+- Observed in US-002: Agent implemented manual JavaScript scaling instead of using Phaser Scale Manager
+- Pattern: Skills showed basic example but didn't emphasize it as PRIMARY solution
+- Impact: Incorrect implementations, wasted time on wrong approach
+- Solution: Web search fallback ensures agents find official best practices
+
+**Example Usage:**
+
+```markdown
+# When Phaser scaling guidance is needed:
+1. Load phaser-gamedev skill (already done)
+2. If scaling section doesn't cover specific requirement:
+   - Use mcp_web_fetch to get: https://photonstorm.github.io/phaser3-docs/Phaser.Scale.ScaleManager.html
+   - Search for: "Phaser 3 Scale Manager best practices"
+   - Verify solution uses Phaser.Scale config, not manual JavaScript
+```
+
+---
+
 ### 3.2 Pre-Implementation Verification Requirement
 
 **Priority:** High  
