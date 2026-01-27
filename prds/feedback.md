@@ -1,0 +1,3 @@
+The game does not scale correctly. There are 3 screenshots /screenshots/screenshot_1.png, /screenshots/screenshot_2.png, , and /screenshots/screenshot_3.png. They are different browser window sizes and only at the smallest browser size, can you actually see the entire HUD. The rest have the HUD off the screen. Use the screenshot analyzer mcp to analyze them. The main menu does not have this scaling issue, so there is something different and misconfigured with the game scene itself. The game should be centered horizontilly and vertically on the browser page. the HUD should be above the maze and not coving it.
+
+I can not get the player to move with the arrow keys or the keyboard.
