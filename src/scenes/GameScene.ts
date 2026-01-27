@@ -918,19 +918,28 @@ export class GameScene extends Phaser.Scene {
     // Get HUD height in pixels (scaled with the game)
     const hudHeight = (this as any).hudHeight || 0;
 
-    // With Phaser.Scale.FIT, the game canvas is already scaled to fit the viewport
-    // We don't need additional camera zoom - Phaser.Scale.FIT handles responsive scaling
-    const zoom = 1.0; // No additional zoom needed
+    // Calculate available viewport space for the maze (below HUD)
+    const availableViewportHeight = window.innerHeight - hudHeight;
+    const availableViewportWidth = window.innerWidth;
+
+    // Calculate zoom factors to fit maze in available space
+    // Use smaller zoom factor to ensure entire maze is visible
+    const zoomHeight = availableViewportHeight / mazePixelHeight;
+    const zoomWidth = availableViewportWidth / mazePixelWidth;
+    const zoom = Math.min(zoomHeight, zoomWidth, 1.0); // Cap at 1.0 to prevent upscaling
 
     // Debug logging for scaling verification
-    console.log('Scaling debug (Phaser.Scale.FIT):', {
+    console.log('Camera zoom calculation:', {
       displaySize: this.scale.displaySize,
       gameSize: this.scale.gameSize,
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
+      availableViewportHeight,
+      availableViewportWidth,
       hudHeight,
       mazePixelWidth, mazePixelHeight,
-      zoom // Always 1.0 with Phaser.Scale.FIT
+      zoomHeight, zoomWidth,
+      finalZoom: zoom
     });
 
     // Position maze below HUD in world coordinates
@@ -942,15 +951,16 @@ export class GameScene extends Phaser.Scene {
     const mazeCenterY = offsetY + mazePixelHeight / 2;
     this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
 
-    // Reset camera zoom to default (no additional scaling)
-    this.cameras.main.setZoom(1.0);
+    // Apply calculated zoom to ensure maze fits in available viewport space
+    this.cameras.main.setZoom(zoom);
 
-    console.log('Camera debug (Phaser.Scale.FIT):', {
-      zoom: 1.0, // No additional zoom
+    console.log('Camera centering and zoom applied:', {
+      zoom,
       scrollX: this.cameras.main.scrollX,
       scrollY: this.cameras.main.scrollY,
       mazeCenterX, mazeCenterY,
-      mazePixelWidth, mazePixelHeight
+      mazePixelWidth, mazePixelHeight,
+      availableViewportHeight, availableViewportWidth
     });
 
     // Debug maze positioning
@@ -958,7 +968,8 @@ export class GameScene extends Phaser.Scene {
       offsetX, offsetY, hudHeight,
       mazePixelWidth, mazePixelHeight,
       mazeCenterX: offsetX + mazePixelWidth / 2,
-      mazeCenterY: offsetY + mazePixelHeight / 2
+      mazeCenterY: offsetY + mazePixelHeight / 2,
+      calculatedZoom: zoom
     });
 
     return { offsetX, offsetY, zoom };
@@ -1218,6 +1229,32 @@ export class GameScene extends Phaser.Scene {
           viewportWidth: this.cameras.main.displayWidth,
           viewportHeight: this.cameras.main.displayHeight
         }),
+        getExpectedCameraZoom: () => {
+          const mazeData = (this.gameState as any).mazeData;
+          if (!mazeData) return null;
+
+          const mazePixelWidth = mazeData.width * this.TILE_SIZE;
+          const mazePixelHeight = mazeData.height * this.TILE_SIZE;
+          const hudHeight = (this as any).hudHeight || 0;
+
+          const availableViewportHeight = window.innerHeight - hudHeight;
+          const availableViewportWidth = window.innerWidth;
+
+          const zoomHeight = availableViewportHeight / mazePixelHeight;
+          const zoomWidth = availableViewportWidth / mazePixelWidth;
+          const expectedZoom = Math.min(zoomHeight, zoomWidth, 1.0);
+
+          return {
+            mazePixelWidth,
+            mazePixelHeight,
+            hudHeight,
+            availableViewportHeight,
+            availableViewportWidth,
+            zoomHeight,
+            zoomWidth,
+            expectedZoom
+          };
+        },
         getTileAt: (x: number, y: number) => {
           if (!mazeData || x < 0 || x >= mazeData.width || y < 0 || y >= mazeData.height) {
             return null;
