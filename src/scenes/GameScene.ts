@@ -123,11 +123,6 @@ export class GameScene extends Phaser.Scene {
     // Game loop - only update if input is not disabled (game over state)
     if (this.player && !this.isInputDisabled()) {
       this.handlePlayerMovement(delta);
-      // Make camera follow player position, but preserve the zoom level set for scaling
-      const currentZoom = this.cameras.main.zoom;
-      this.cameras.main.centerOn(this.player.x, this.player.y);
-      // Restore the zoom level (centerOn doesn't change zoom, but being explicit)
-      this.cameras.main.setZoom(currentZoom);
     }
     // Update game state, check collisions, etc.
   }
