@@ -16,6 +16,7 @@ export class GameScene extends Phaser.Scene {
   private settings!: Settings;
   private timerEvent: Phaser.Time.TimerEvent | null = null;
   private player: Phaser.GameObjects.Sprite | Phaser.GameObjects.Rectangle | null = null;
+  private playerGlow: Phaser.GameObjects.Sprite | null = null;
   private cursors: Phaser.Types.Input.Keyboard.CursorKeys | null = null;
   private wasdKeys: { [key: string]: Phaser.Input.Keyboard.Key } | null = null;
   private coinSound: Phaser.Sound.BaseSound | null = null;
@@ -121,8 +122,11 @@ export class GameScene extends Phaser.Scene {
     // Game loop - only update if input is not disabled (game over state)
     if (this.player && !this.isInputDisabled()) {
       this.handlePlayerMovement(delta);
-      // Make camera follow player position
+      // Make camera follow player position, but preserve the zoom level set for scaling
+      const currentZoom = this.cameras.main.zoom;
       this.cameras.main.centerOn(this.player.x, this.player.y);
+      // Restore the zoom level (centerOn doesn't change zoom, but being explicit)
+      this.cameras.main.setZoom(currentZoom);
     }
     // Update game state, check collisions, etc.
   }
@@ -204,7 +208,7 @@ export class GameScene extends Phaser.Scene {
     const mazeData = (this.gameState as any).mazeData;
     if (!mazeData) return;
 
-    const TILE_SIZE = 16;
+    const TILE_SIZE = 24;
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Create player sprite at start position
@@ -223,15 +227,27 @@ export class GameScene extends Phaser.Scene {
         playerSprite.setOrigin(0.5, 0.5);
         // Set depth above maze tiles (0) but below HUD elements (100+)
         playerSprite.setDepth(50);
+
+        // Add visual indicator: bright blue tint for high contrast against maze
+        playerSprite.setTint(0x00aaff); // Bright blue tint for high contrast
+        // Add a subtle glow by creating a duplicate sprite behind with lower opacity
+        const glowSprite = this.add.sprite(startX, startY, 'playerSouth');
+        glowSprite.setScale(14/32); // Slightly larger for glow effect
+        glowSprite.setOrigin(0.5, 0.5);
+        glowSprite.setTint(0x00aaff); // Matching bright blue tint
+        glowSprite.setAlpha(0.4); // Slightly more opaque for better visibility
+        glowSprite.setDepth(49); // Behind the main sprite
+
         this.player = playerSprite;
+        this.playerGlow = glowSprite;
       } else {
         throw new Error('Sprites not loaded');
       }
     } catch (error) {
       console.warn('Player sprite generation failed; using placeholder.');
-      // Fallback: Create a simple colored rectangle as player sprite (12x12 to fit within tile)
-      const playerRect = this.add.rectangle(startX, startY, 12, 12, 0xe74c3c);
-      playerRect.setStrokeStyle(1, 0xc0392b);
+      // Fallback: Create a simple colored rectangle as player sprite (14x14 for visual distinction)
+      const playerRect = this.add.rectangle(startX, startY, 14, 14, 0x00aaff);
+      playerRect.setStrokeStyle(2, 0x0088dd);
       // Set depth above maze tiles (0) but below HUD elements (100+)
       playerRect.setDepth(50);
       this.player = playerRect;
@@ -373,10 +389,20 @@ export class GameScene extends Phaser.Scene {
       if (newY - 6 >= hudBottom) { // Player sprite is 12px tall, check center point
         this.player.x = newX;
         this.player.y = newY;
+        // Move glow sprite with player
+        if (this.playerGlow) {
+          this.playerGlow.x = newX;
+          this.playerGlow.y = newY;
+        }
       } else {
         // Only allow horizontal movement if vertical would overlap HUD
         this.player.x = newX;
         // Keep vertical position unchanged
+        // Move glow sprite with player
+        if (this.playerGlow) {
+          this.playerGlow.x = newX;
+          this.playerGlow.y = this.player.y;
+        }
       }
 
       // Update player position in game state (grid coordinates)
@@ -423,8 +449,49 @@ export class GameScene extends Phaser.Scene {
 
     // Check if player reached the exit position
     if (gridX === mazeData.exit_position.x && gridY === mazeData.exit_position.y) {
-      this.completeLevel();
+      // Check if all coins have been collected
+      const totalCoins = mazeData.coin_positions?.length || 0;
+      const collectedCoins = this.gameState.coins_collected.length;
+
+      if (collectedCoins >= totalCoins) {
+        // All coins collected - complete the level
+        this.completeLevel();
+      } else {
+        // Not all coins collected - show feedback
+        this.showExitBlockedMessage(totalCoins - collectedCoins);
+      }
     }
+  }
+
+  private showExitBlockedMessage(remainingCoins: number): void {
+    // Create a temporary message to inform player they need to collect all coins
+    const messageText = this.add.text(
+      this.cameras.main.width / 2,
+      this.cameras.main.height / 2,
+      `Collect all coins first!\n${remainingCoins} coin${remainingCoins !== 1 ? 's' : ''} remaining`,
+      {
+        fontSize: '20px',
+        color: '#ff6b6b',
+        fontFamily: '"Press Start 2P", "Courier New", monospace',
+        align: 'center',
+        backgroundColor: '#000000',
+        padding: { x: 20, y: 10 }
+      }
+    );
+    messageText.setOrigin(0.5);
+    messageText.setDepth(200); // Above everything
+
+    // Auto-remove the message after 2 seconds
+    this.time.delayedCall(2000, () => {
+      messageText.destroy();
+    });
+  }
+
+  private areAllCoinsCollected(): boolean {
+    const mazeData = (this.gameState as any).mazeData;
+    const totalCoins = mazeData?.coin_positions?.length || 0;
+    const collectedCoins = this.gameState.coins_collected.length;
+    return collectedCoins >= totalCoins;
   }
 
   private restartLevel(): void {
@@ -457,6 +524,9 @@ export class GameScene extends Phaser.Scene {
       this.renderCoins();
       this.createPlayer();
       this.createUI();
+
+      // Reset glow sprite reference
+      this.playerGlow = null;
 
       // Reset and restart timer
       if (this.timerEvent) {
@@ -634,14 +704,14 @@ export class GameScene extends Phaser.Scene {
     const coinPosition = mazeData.coin_positions.find((coin: any) => coin.id === coinId);
     if (!coinPosition) return;
 
-    const TILE_SIZE = 16;
+    const TILE_SIZE = 24;
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Calculate pixel position
     const pixelX = offsetX + coinPosition.x * TILE_SIZE + TILE_SIZE / 2;
     const pixelY = offsetY + coinPosition.y * TILE_SIZE + TILE_SIZE / 2;
 
-    // Find and remove the coin sprite (could be either sprite or rectangle)
+    // Find the coin sprite (could be either sprite or rectangle)
     const coinObject = this.children.getAll().find(child => {
       // Check if it's a sprite with coin texture
       if (child instanceof Phaser.GameObjects.Sprite && child.texture.key === 'coin') {
@@ -657,7 +727,18 @@ export class GameScene extends Phaser.Scene {
     });
 
     if (coinObject) {
-      coinObject.destroy();
+      // Add collection animation: fade out and scale down over 300ms
+      this.tweens.add({
+        targets: coinObject,
+        alpha: 0,        // Fade to transparent
+        scale: 0.5,      // Scale down to 50%
+        duration: 300,   // 300ms animation
+        ease: 'Power2',  // Smooth easing
+        onComplete: () => {
+          // Destroy the coin after animation completes
+          coinObject.destroy();
+        }
+      });
     }
   }
 
@@ -685,10 +766,14 @@ export class GameScene extends Phaser.Scene {
       }
 
       this.player.setTexture(textureKey);
+      // Update glow sprite texture too
+      if (this.playerGlow) {
+        this.playerGlow.setTexture(textureKey);
+      }
     } else {
       // Fallback: Simple direction indication with color changes for rectangle
-      // Default color
-      let color = 0xe74c3c; // red
+      // Default color - green for clear distinction from orange collectibles
+      let color = 0x27ae60; // green
 
       if (moveX < 0) {
         color = 0x3498db; // blue for left
@@ -714,13 +799,13 @@ export class GameScene extends Phaser.Scene {
       // HUD configuration
       const HUD_Y = 8;
       const HUD_HEIGHT = 32;
-      const HUD_PADDING = 8;
+      const HUD_PADDING = 12; // Increased padding for better spacing
       const HUD_WIDTH = this.cameras.main.width;
 
       // Create HUD background
       const hudBackground = this.add.graphics();
-      hudBackground.fillStyle(0x1E293B, 0.8); // #1E293B with 80% opacity
-      hudBackground.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 4); // rounded corners 4px
+      hudBackground.fillStyle(0x1E293B, 0.85); // Slightly more opaque for better contrast
+      hudBackground.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 6); // Slightly more rounded corners
       hudBackground.setDepth(100); // Above game elements
 
       // Format initial time as MM:SS
@@ -731,42 +816,33 @@ export class GameScene extends Phaser.Scene {
       // Create timer text on the left side within HUD
       const timerText = this.add.text(HUD_PADDING, HUD_Y + HUD_PADDING, `Time: ${formattedTime}`, {
         fontSize: '16px',
-        color: '#ffffff'
+        color: '#F8FAFC'
       });
       timerText.setDepth(101); // Above HUD background
 
-      // Create coin counter in the middle within HUD
-      const coinText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}`, {
+      // Create coin counter in the middle within HUD (showing progress format)
+      const mazeData = (this.gameState as any).mazeData;
+      const totalCoins = mazeData?.coin_positions?.length || 0;
+      const coinText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}/${totalCoins}`, {
         fontSize: '16px',
-        color: '#FBBF24'
+        color: '#FFFFFF' // White for high contrast against dark blue background
       });
       coinText.setOrigin(0.5, 0); // Center-align the text
       coinText.setDepth(101); // Above HUD background
 
-      // Create main menu button on the right side within HUD
-      const mainMenuButton = this.add.text(HUD_WIDTH - HUD_PADDING - 120, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
-        fontSize: '14px',
-        color: '#10B981'
-      });
-      mainMenuButton.setOrigin(1, 0); // Right-align the text
-      mainMenuButton.setDepth(101); // Above HUD background
-      mainMenuButton.setInteractive({ useHandCursor: true });
+      // Calculate button positions with proper spacing
+      const buttonSpacing = 16; // Space between buttons
+      const restartButtonWidth = 90; // Approximate width of "Restart (R)"
 
-      // Add hover effects to main menu button
-      mainMenuButton.on('pointerover', () => {
-        mainMenuButton.setColor('#34D399'); // Lighter green on hover
-      });
-      mainMenuButton.on('pointerout', () => {
-        mainMenuButton.setColor('#10B981'); // Back to original green
-      });
-      mainMenuButton.on('pointerdown', () => {
-        this.returnToMainMenu();
-      });
+      // Position restart button on the far right
+      const restartButtonX = HUD_WIDTH - HUD_PADDING;
+      // Position main menu button to the left of restart button
+      const mainMenuButtonX = restartButtonX - restartButtonWidth - buttonSpacing;
 
       // Create restart button on the far right side within HUD
-      const restartButton = this.add.text(HUD_WIDTH - HUD_PADDING, HUD_Y + HUD_PADDING, 'Restart (R)', {
+      const restartButton = this.add.text(restartButtonX, HUD_Y + HUD_PADDING, 'Restart (R)', {
         fontSize: '14px',
-        color: '#60A5FA'
+        color: '#93C5FD'
       });
       restartButton.setOrigin(1, 0); // Right-align the text
       restartButton.setDepth(101); // Above HUD background
@@ -774,17 +850,45 @@ export class GameScene extends Phaser.Scene {
 
       // Add hover effects to restart button
       restartButton.on('pointerover', () => {
-        restartButton.setColor('#93C5FD'); // Lighter blue on hover
+        restartButton.setColor('#DBEAFE'); // Lighter blue on hover
       });
       restartButton.on('pointerout', () => {
-        restartButton.setColor('#60A5FA'); // Back to original blue
+        restartButton.setColor('#93C5FD'); // Back to original blue
       });
       restartButton.on('pointerdown', () => {
         this.restartLevel();
       });
 
-      // Store HUD height for maze positioning
-      (this as any).hudHeight = HUD_HEIGHT + HUD_Y;
+      // Create main menu button to the left of restart button
+      const mainMenuButton = this.add.text(mainMenuButtonX, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
+        fontSize: '14px',
+        color: '#34D399'
+      });
+      mainMenuButton.setOrigin(1, 0); // Right-align the text
+      mainMenuButton.setDepth(101); // Above HUD background
+      mainMenuButton.setInteractive({ useHandCursor: true });
+
+      // Add hover effects to main menu button
+      mainMenuButton.on('pointerover', () => {
+        mainMenuButton.setColor('#6EE7B7'); // Lighter green on hover
+      });
+      mainMenuButton.on('pointerout', () => {
+        mainMenuButton.setColor('#34D399'); // Back to original green
+      });
+      mainMenuButton.on('pointerdown', () => {
+        this.returnToMainMenu();
+      });
+
+      // Create objective display below the HUD
+      const objectiveText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_HEIGHT + 10, 'Collect all coins and reach the exit to win', {
+        fontSize: '13px',
+        color: '#CBD5E1'
+      });
+      objectiveText.setOrigin(0.5, 0); // Center-align the text
+      objectiveText.setDepth(101); // Above HUD background
+
+      // Store HUD height for maze positioning (include objective text height)
+      (this as any).hudHeight = HUD_HEIGHT + HUD_Y + 24; // Add space for objective text
     } catch (error) {
       console.error('HUD rendering failed.');
       // Continue game without HUD
@@ -793,51 +897,89 @@ export class GameScene extends Phaser.Scene {
   }
 
   private getMazeOffsets(mazeData: any): { offsetX: number; offsetY: number; zoom: number } {
-    const TILE_SIZE = 16;
-    const mazePixelWidth = mazeData.width * TILE_SIZE; // 336 pixels
+    const TILE_SIZE = 24;
+    const mazePixelWidth = mazeData.width * TILE_SIZE; // 504 pixels
     const mazePixelHeight = mazeData.height * TILE_SIZE; // 336 pixels
 
-    // Get actual browser viewport dimensions
+    // Get HUD height in pixels (scaled with the game)
+    const hudHeight = (this as any).hudHeight || 0;
+
+    // Calculate zoom to make the maze fill 70-80% of the viewport
+    // Use actual viewport dimensions for accurate percentage calculations
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
 
-    // Get HUD height in pixels
-    const hudHeight = (this as any).hudHeight || 0;
-
-    // Calculate available space for maze (viewport minus HUD)
-    const availableWidth = viewportWidth;
+    // Account for HUD height (approximate)
     const availableHeight = viewportHeight - hudHeight;
 
-    // Calculate zoom to fit entire maze within viewport while maintaining aspect ratio
-    const widthRatio = availableWidth / mazePixelWidth;
-    const heightRatio = availableHeight / mazePixelHeight;
-    const zoom = Math.min(widthRatio, heightRatio, 1.0); // Don't zoom in beyond 100%
+    // Target 75% of viewport for the maze (should result in 70-80% overall screen usage)
+    const targetWidth = viewportWidth * 0.75;
+    const targetHeight = availableHeight * 0.75;
 
-    // If zoom is less than 1.0, the viewport is too small
-    if (zoom < 1.0) {
-      console.warn('Viewport too small; scaling maze to fit.');
-    }
+    // Calculate zoom factors for width and height
+    const zoomX = targetWidth / mazePixelWidth;
+    const zoomY = targetHeight / mazePixelHeight;
 
-    // Apply zoom to camera
-    this.cameras.main.setZoom(zoom);
+    // Use the smaller zoom factor to ensure the maze fits within the target area
+    const zoom = Math.min(zoomX, zoomY);
 
-    // Center camera on maze center (maze is positioned at top-left of world coordinates)
-    const mazeCenterX = mazePixelWidth / 2;
-    const mazeCenterY = hudHeight + (mazePixelHeight / 2);
-    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
+    // Apply the calculated zoom to make maze fill target area
+    const finalZoom = zoom;
+
+    // Debug logging
+    console.log('Scaling debug:', {
+      displaySize: this.scale.displaySize,
+      gameSize: this.scale.gameSize,
+      viewportWidth, viewportHeight,
+      availableHeight, hudHeight,
+      mazePixelWidth, mazePixelHeight,
+      targetWidth, targetHeight,
+      zoomX, zoomY,
+      zoom,
+      finalZoom
+    });
+
+    // Apply zoom to camera for better visibility
+    this.cameras.main.setZoom(finalZoom);
 
     // For rendering purposes, maze is positioned at (0, hudHeight) in world coordinates
     const offsetX = 0;
     const offsetY = hudHeight;
 
-    return { offsetX, offsetY, zoom };
+    // Center the camera on the maze area
+    const mazeCenterX = offsetX + mazePixelWidth / 2;
+    const mazeCenterY = offsetY + mazePixelHeight / 2;
+    this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
+
+    console.log('Camera debug:', {
+      zoom: finalZoom,
+      scrollX: this.cameras.main.scrollX,
+      scrollY: this.cameras.main.scrollY,
+      cameraViewWidth: this.cameras.main.width / finalZoom,
+      cameraViewHeight: this.cameras.main.height / finalZoom,
+      mazeCenterX, mazeCenterY,
+      mazePixelWidth, mazePixelHeight
+    });
+
+    // Let the camera follow the player (set in update method)
+    // The zoom will make the game content appear larger on screen
+
+    // Debug maze positioning
+    console.log('Maze positioning debug:', {
+      offsetX, offsetY, hudHeight,
+      mazePixelWidth, mazePixelHeight,
+      mazeCenterX: offsetX + mazePixelWidth / 2,
+      mazeCenterY: offsetY + mazePixelHeight / 2
+    });
+
+    return { offsetX, offsetY, zoom: finalZoom };
   }
 
   private renderMaze() {
     const mazeData = (this.gameState as any).mazeData;
     if (!mazeData) return;
 
-    const TILE_SIZE = 16; // 16x16 pixels per tile
+    const TILE_SIZE = 24; // Increased from 16 to 24 for larger maze display
     const { grid, width, height, start_position } = mazeData;
 
     // Get maze offsets accounting for HUD space and camera zoom
@@ -880,7 +1022,7 @@ export class GameScene extends Phaser.Scene {
     const mazeData = (this.gameState as any).mazeData;
     if (!mazeData || !mazeData.coin_positions) return;
 
-    const TILE_SIZE = 16; // 16x16 pixels per tile
+    const TILE_SIZE = 24; // 24x24 pixels per tile
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Render each coin
@@ -898,10 +1040,10 @@ export class GameScene extends Phaser.Scene {
           throw new Error('Coin sprite not loaded');
         }
       } catch (error) {
-        // Fallback: Create a simple gold rectangle as coin sprite (16x16 to match tile size)
+        // Fallback: Create a bright cyan rectangle as coin sprite (16x16 to match tile size)
         console.warn('Coin sprite generation failed; using placeholder.');
-        this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0xf1c40f)
-          .setStrokeStyle(1, 0xf39c12);
+        this.add.rectangle(pixelX, pixelY, TILE_SIZE, TILE_SIZE, 0x00ffff)
+          .setStrokeStyle(1, 0x00dddd);
       }
     }
   }
@@ -963,7 +1105,9 @@ export class GameScene extends Phaser.Scene {
     ) as Phaser.GameObjects.Text;
 
     if (coinText) {
-      coinText.setText(`Coins: ${this.gameState.score}`);
+      const mazeData = (this.gameState as any).mazeData;
+      const totalCoins = mazeData?.coin_positions?.length || 0;
+      coinText.setText(`Coins: ${this.gameState.score}/${totalCoins}`);
     }
   }
 
@@ -1007,6 +1151,31 @@ export class GameScene extends Phaser.Scene {
             (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
           ) as Phaser.GameObjects.Text;
           return coinText ? coinText.style.color : null;
+        },
+
+        // Objective display test commands
+        getObjectiveText: () => {
+          const objectiveText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Collect all coins')
+          ) as Phaser.GameObjects.Text;
+          return objectiveText ? objectiveText.text : null;
+        },
+
+        getObjectiveTextColor: () => {
+          const objectiveText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Objective:')
+          ) as Phaser.GameObjects.Text;
+          return objectiveText ? objectiveText.style.color : null;
+        },
+
+        getProgressText: () => {
+          const coinText = this.children.getAll().find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.startsWith('Coins:')
+          ) as Phaser.GameObjects.Text;
+          return coinText ? coinText.text : null;
         },
 
         // Main menu button test commands
@@ -1091,6 +1260,38 @@ export class GameScene extends Phaser.Scene {
           x: this.player?.x || 0,
           y: this.player?.y || 0
         }),
+        getPlayerColor: () => {
+          if (!this.player) return null;
+          if (this.player instanceof Phaser.GameObjects.Sprite) {
+            return 'sprite'; // Using directional sprites
+          } else if (this.player instanceof Phaser.GameObjects.Rectangle) {
+            return (this.player as Phaser.GameObjects.Rectangle).fillColor;
+          }
+          return null;
+        },
+        getPlayerSize: () => {
+          if (!this.player) return null;
+          if (this.player instanceof Phaser.GameObjects.Sprite) {
+            return { width: this.player.width, height: this.player.height };
+          } else if (this.player instanceof Phaser.GameObjects.Rectangle) {
+            return {
+              width: (this.player as Phaser.GameObjects.Rectangle).width,
+              height: (this.player as Phaser.GameObjects.Rectangle).height
+            };
+          }
+          return null;
+        },
+        getPlayerStrokeStyle: () => {
+          if (!this.player) return null;
+          if (this.player instanceof Phaser.GameObjects.Rectangle) {
+            const rect = this.player as Phaser.GameObjects.Rectangle;
+            return {
+              lineWidth: rect.lineWidth,
+              color: rect.strokeColor
+            };
+          }
+          return null;
+        },
         canPlayerMoveTo: (gridX: number, gridY: number) => this.canMoveTo(gridX, gridY, mazeData),
         setPlayerPosition: (gridX: number, gridY: number) => {
           if (this.player && this.canMoveTo(gridX, gridY, mazeData)) {
@@ -1132,6 +1333,22 @@ export class GameScene extends Phaser.Scene {
         isLevelCompleted: () => {
           // Check if we're currently transitioning to level complete
           return this.scene.key !== 'GameScene';
+        },
+
+        // Win condition testing commands
+        areAllCoinsCollected: () => {
+          return this.areAllCoinsCollected();
+        },
+
+        getRemainingCoins: () => {
+          const mazeData = (this.gameState as any).mazeData;
+          const totalCoins = mazeData?.coin_positions?.length || 0;
+          const collectedCoins = this.gameState.coins_collected.length;
+          return Math.max(0, totalCoins - collectedCoins);
+        },
+
+        canExitBeReached: () => {
+          return this.areAllCoinsCollected();
         },
 
         // Game over commands
@@ -1337,6 +1554,106 @@ export class GameScene extends Phaser.Scene {
           const testCoinId = coinId || 'test-coin-0';
           this.collectCoin(testCoinId);
           return true;
+        },
+
+        // Coin animation test commands
+        isCoinAnimating: (gridX: number, gridY: number) => {
+          // Check if a coin at the given position is currently animating
+          const coinObject = this.children.getAll().find(child => {
+            if (!child || !(child as any).x || !(child as any).y) return false;
+
+            const TILE_SIZE = 24;
+            const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+            const expectedX = offsetX + gridX * TILE_SIZE + TILE_SIZE / 2;
+            const expectedY = offsetY + gridY * TILE_SIZE + TILE_SIZE / 2;
+
+            // Check if it's a coin sprite or rectangle at this position
+            if (child instanceof Phaser.GameObjects.Sprite && child.texture.key === 'coin') {
+              return Math.abs(child.x - expectedX) < 1 && Math.abs(child.y - expectedY) < 1;
+            }
+            if (child instanceof Phaser.GameObjects.Rectangle) {
+              const rect = child as Phaser.GameObjects.Rectangle;
+              return Math.abs(rect.x - expectedX) < 1 && Math.abs(rect.y - expectedY) < 1 &&
+                     rect.fillColor === 0xf1c40f; // gold color
+            }
+            return false;
+          });
+
+          if (!coinObject) return false;
+
+          // Check if this object has any active tweens (animations)
+          return this.tweens.getTweensOf(coinObject).length > 0;
+        },
+
+        getCoinAnimationState: (gridX: number, gridY: number) => {
+          // Get detailed animation state for a coin at the given position
+          const coinObject = this.children.getAll().find(child => {
+            if (!child || !(child as any).x || !(child as any).y) return false;
+
+            const TILE_SIZE = 24;
+            const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+            const expectedX = offsetX + gridX * TILE_SIZE + TILE_SIZE / 2;
+            const expectedY = offsetY + gridY * TILE_SIZE + TILE_SIZE / 2;
+
+            // Check if it's a coin sprite or rectangle at this position
+            if (child instanceof Phaser.GameObjects.Sprite && child.texture.key === 'coin') {
+              return Math.abs(child.x - expectedX) < 1 && Math.abs(child.y - expectedY) < 1;
+            }
+            if (child instanceof Phaser.GameObjects.Rectangle) {
+              const rect = child as Phaser.GameObjects.Rectangle;
+              return Math.abs(rect.x - expectedX) < 1 && Math.abs(rect.y - expectedY) < 1 &&
+                     rect.fillColor === 0xf1c40f; // gold color
+            }
+            return false;
+          });
+
+          if (!coinObject) return null;
+
+          const activeTweens = this.tweens.getTweensOf(coinObject);
+          if (activeTweens.length === 0) return null;
+
+          const tween = activeTweens[0];
+          return {
+            isAnimating: true,
+            progress: tween.progress,
+            alpha: (coinObject as any).alpha,
+            scale: (coinObject as any).scale,
+            duration: tween.duration,
+            elapsed: tween.elapsed,
+            remaining: tween.duration - tween.elapsed
+          };
+        },
+
+        collectCoin: (gridX: number, gridY: number) => {
+          // Collect coin at specific grid position (convenience method)
+          const mazeData = (this.gameState as any).mazeData;
+          if (!mazeData || !mazeData.coin_positions) return false;
+
+          const coin = mazeData.coin_positions.find((coin: any) => coin.x === gridX && coin.y === gridY);
+          if (coin) {
+            this.collectCoin(coin.id);
+            return true;
+          }
+          return false;
+        },
+
+        collectAllCoins: () => {
+          // Collect all remaining coins for testing multiple animations
+          const coinsCollected = [];
+          const mazeData = (this.gameState as any).mazeData;
+          const coinPositions = mazeData?.coin_positions || [];
+
+          for (const coin of coinPositions) {
+            if (!this.gameState.coins_collected.includes(coin.id)) {
+              this.collectCoin(coin.id);
+              coinsCollected.push(coin);
+            }
+          }
+
+          return {
+            collectedCount: coinsCollected.length,
+            totalCoins: coinPositions.length
+          };
         },
 
         // Maze generation error testing commands
