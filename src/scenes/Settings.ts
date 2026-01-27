@@ -123,7 +123,9 @@ export class Settings extends Phaser.Scene {
     const spacing = 20;
 
     // Label text - position with proper spacing from left button
-    this.add.text(startX - spacing - buttonWidth, startY, 'Control Scheme', {
+    // Position far enough left to avoid overlap with buttons
+    const labelX = startX - spacing / 2 - buttonWidth / 2 - 200;
+    this.add.text(labelX, startY, 'Control Scheme', {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'

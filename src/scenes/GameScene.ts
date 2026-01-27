@@ -216,10 +216,10 @@ export class GameScene extends Phaser.Scene {
       if (this.textures.exists('playerSouth')) {
         // Use sprite with directional textures
         const playerSprite = this.add.sprite(startX, startY, 'playerSouth');
-        // Scale sprite to fit within tile (32px sprite -> 12px display)
-        playerSprite.setScale(12/32);
-        // Set origin to center for proper positioning
-        playerSprite.setOrigin(0.5, 0.5);
+        // Scale sprite to fit within tile (32px sprite -> 24px display for better visibility)
+        playerSprite.setScale(24/32);
+        // Set origin to center for proper positioning (adjusted to visually center the sprite)
+        playerSprite.setOrigin(0.4, 0.5);
         // Set depth above maze tiles (0) but below HUD elements (100+)
         playerSprite.setDepth(50);
 
@@ -227,8 +227,8 @@ export class GameScene extends Phaser.Scene {
         playerSprite.setTint(0x00aaff); // Bright blue tint for high contrast
         // Add a subtle glow by creating a duplicate sprite behind with lower opacity
         const glowSprite = this.add.sprite(startX, startY, 'playerSouth');
-        glowSprite.setScale(14/32); // Slightly larger for glow effect
-        glowSprite.setOrigin(0.5, 0.5);
+        glowSprite.setScale(26/32); // Slightly larger for glow effect, proportionally increased
+        glowSprite.setOrigin(0.4, 0.5); // Match main sprite origin
         glowSprite.setTint(0x00aaff); // Matching bright blue tint
         glowSprite.setAlpha(0.4); // Slightly more opaque for better visibility
         glowSprite.setDepth(49); // Behind the main sprite
@@ -443,43 +443,11 @@ export class GameScene extends Phaser.Scene {
 
     // Check if player reached the exit position
     if (gridX === mazeData.exit_position.x && gridY === mazeData.exit_position.y) {
-      // Check if all coins have been collected
-      const totalCoins = mazeData.coin_positions?.length || 0;
-      const collectedCoins = this.gameState.coins_collected.length;
-
-      if (collectedCoins >= totalCoins) {
-        // All coins collected - complete the level
-        this.completeLevel();
-      } else {
-        // Not all coins collected - show feedback
-        this.showExitBlockedMessage(totalCoins - collectedCoins);
-      }
+      // Player can complete level regardless of coins collected
+      this.completeLevel();
     }
   }
 
-  private showExitBlockedMessage(remainingCoins: number): void {
-    // Create a temporary message to inform player they need to collect all coins
-    const messageText = this.add.text(
-      this.scale.displaySize.width / 2,
-      this.scale.displaySize.height / 2,
-      `Collect all coins first!\n${remainingCoins} coin${remainingCoins !== 1 ? 's' : ''} remaining`,
-      {
-        fontSize: '20px',
-        color: '#ff6b6b',
-        fontFamily: '"Press Start 2P", "Courier New", monospace',
-        align: 'center',
-        backgroundColor: '#000000',
-        padding: { x: 20, y: 10 }
-      }
-    );
-    messageText.setOrigin(0.5);
-    messageText.setDepth(200); // Above everything
-
-    // Auto-remove the message after 2 seconds
-    this.time.delayedCall(2000, () => {
-      messageText.destroy();
-    });
-  }
 
   private areAllCoinsCollected(): boolean {
     const mazeData = (this.gameState as any).mazeData;
@@ -1010,6 +978,12 @@ export class GameScene extends Phaser.Scene {
     const startPixelY = offsetY + start_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
     this.add.rectangle(startPixelX, startPixelY, this.TILE_SIZE, this.TILE_SIZE, 0x27ae60)
       .setStrokeStyle(2, 0x229954);
+
+    // Mark exit position with distinct color (yellow)
+    const exitPixelX = offsetX + mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
+    const exitPixelY = offsetY + mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
+    this.add.rectangle(exitPixelX, exitPixelY, this.TILE_SIZE, this.TILE_SIZE, 0xf1c40f)
+      .setStrokeStyle(2, 0xe67e22);
   }
 
   private renderCoins() {
