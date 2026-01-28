@@ -53,6 +53,55 @@ export class GameScene extends Phaser.Scene {
     } catch (error) {
       console.warn('Coin sprite load failed; will use placeholder rectangle.');
     }
+
+    // Create custom exit sprite - retro pixel art style exit door
+    this.createExitSprite();
+  }
+
+  private createExitSprite() {
+    // Create a 48x48 retro exit sprite using Phaser graphics
+    const graphics = this.add.graphics();
+
+    // Clear any existing content
+    graphics.clear();
+
+    // Create a retro exit door design
+    // Door frame (dark gray)
+    graphics.fillStyle(0x2c3e50);
+    graphics.fillRect(4, 4, 40, 40);
+
+    // Door (red with darker red border)
+    graphics.fillStyle(0xe74c3c);
+    graphics.fillRect(8, 8, 32, 32);
+
+    // Door border
+    graphics.lineStyle(2, 0xc0392b);
+    graphics.strokeRect(8, 8, 32, 32);
+
+    // Door handle (gold)
+    graphics.fillStyle(0xf1c40f);
+    graphics.fillCircle(32, 24, 3);
+
+    // Glowing portal effect (blue glow in center)
+    graphics.fillStyle(0x3498db);
+    graphics.fillRect(18, 18, 12, 12);
+
+    // Portal border (lighter blue)
+    graphics.lineStyle(1, 0x5dade2);
+    graphics.strokeRect(18, 18, 12, 12);
+
+    // Add some retro pixel details - corner decorations
+    graphics.fillStyle(0xf39c12);
+    graphics.fillRect(6, 6, 4, 4);  // Top-left corner
+    graphics.fillRect(38, 6, 4, 4); // Top-right corner
+    graphics.fillRect(6, 38, 4, 4); // Bottom-left corner
+    graphics.fillRect(38, 38, 4, 4); // Bottom-right corner
+
+    // Generate texture from graphics
+    graphics.generateTexture('exit', 48, 48);
+
+    // Clean up graphics object
+    graphics.destroy();
   }
 
   create(data?: any) {
@@ -218,11 +267,9 @@ export class GameScene extends Phaser.Scene {
         const playerSprite = this.add.sprite(startX, startY, 'playerSouth');
         // Scale sprite to fit within tile (32px sprite -> 24px display for better visibility)
         playerSprite.setScale(24/32);
-        // Set origin based on actual visible graphic bounds (24x24 area within 48x48 sprite)
-        // Accounting for transparent padding: ~20px left, ~8px top
-        // Visible center: x=(20+44)/2=32, y=(8+32)/2=20 within 48x48 sprite
-        // Origin as fraction: (32/48, 20/48) = (0.667, 0.417)
-        playerSprite.setOrigin(0.667, 0.417);
+        // Set origin to center the sprite on the tile (24x24 area centered within 48x48 sprite)
+        // Origin at (24, 24) within 48x48 sprite = (0.5, 0.5) as fraction
+        playerSprite.setOrigin(0.5, 0.5);
         // Set depth above maze tiles (0) but below HUD elements (100+)
         playerSprite.setDepth(50);
 
@@ -231,7 +278,7 @@ export class GameScene extends Phaser.Scene {
         // Add a subtle glow by creating a duplicate sprite behind with lower opacity
         const glowSprite = this.add.sprite(startX, startY, 'playerSouth');
         glowSprite.setScale(26/32); // Slightly larger for glow effect, proportionally increased
-        glowSprite.setOrigin(0.667, 0.417); // Match main sprite origin
+        glowSprite.setOrigin(0.5, 0.5); // Match main sprite origin
         glowSprite.setTint(0x00aaff); // Matching bright blue tint
         glowSprite.setAlpha(0.4); // Slightly more opaque for better visibility
         glowSprite.setDepth(49); // Behind the main sprite
@@ -982,11 +1029,26 @@ export class GameScene extends Phaser.Scene {
     this.add.rectangle(startPixelX, startPixelY, this.TILE_SIZE, this.TILE_SIZE, 0x27ae60)
       .setStrokeStyle(2, 0x229954);
 
-    // Mark exit position with distinct color (yellow)
+    // Mark exit position with custom retro exit sprite
     const exitPixelX = offsetX + mazeData.exit_position.x * this.TILE_SIZE + this.TILE_SIZE / 2;
     const exitPixelY = offsetY + mazeData.exit_position.y * this.TILE_SIZE + this.TILE_SIZE / 2;
-    this.add.rectangle(exitPixelX, exitPixelY, this.TILE_SIZE, this.TILE_SIZE, 0xf1c40f)
-      .setStrokeStyle(2, 0xe67e22);
+
+    // Try to use exit sprite, fallback to rectangle if not available
+    try {
+      if (this.textures.exists('exit')) {
+        // Use custom retro exit sprite
+        this.add.sprite(exitPixelX, exitPixelY, 'exit')
+          .setDepth(1); // Above floor tiles (0) but below player (50)
+      } else {
+        throw new Error('Exit sprite not loaded');
+      }
+    } catch (error) {
+      // Fallback: Use yellow rectangle if sprite not available
+      console.warn('Exit sprite generation failed; using placeholder rectangle.');
+      this.add.rectangle(exitPixelX, exitPixelY, this.TILE_SIZE, this.TILE_SIZE, 0xf1c40f)
+        .setStrokeStyle(2, 0xe67e22)
+        .setDepth(1);
+    }
   }
 
   private renderCoins() {
