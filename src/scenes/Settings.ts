@@ -124,12 +124,12 @@ export class Settings extends Phaser.Scene {
 
     // Label text - position with proper spacing from left button
     // Position to the left of WASD button with minimum 25px spacing
-    const labelX = startX - spacing / 2 - buttonWidth / 2 - 30;
+    const labelX = startX - spacing / 2 - buttonWidth / 2 - 25;
     this.add.text(labelX, startY, 'Control Scheme', {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
-    }).setOrigin(1, 0.5);
+    }).setOrigin(0, 0.5);
 
     // WASD button
     const wasdButton = this.add.text(startX - spacing / 2 - buttonWidth / 2, startY, 'WASD', {
