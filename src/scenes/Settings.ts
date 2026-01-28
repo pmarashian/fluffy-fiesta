@@ -491,6 +491,143 @@ export class Settings extends Phaser.Scene {
             y: text.y,
             visible: text.visible
           }));
+        },
+
+        // Get music slider handle position (scene coordinates)
+        getMusicSliderHandlePosition: () => {
+          if (!this.musicSlider) return null;
+          const { handle, track } = this.musicSlider;
+          return {
+            x: handle.x,
+            y: handle.y,
+            trackX: track.x,
+            trackY: track.y,
+            trackWidth: track.width
+          };
+        },
+
+        // Get SFX slider handle position (scene coordinates)
+        getSfxSliderHandlePosition: () => {
+          if (!this.sfxSlider) return null;
+          const { handle, track } = this.sfxSlider;
+          return {
+            x: handle.x,
+            y: handle.y,
+            trackX: track.x,
+            trackY: track.y,
+            trackWidth: track.width
+          };
+        },
+
+        // Convert value (0-1) to pixel position on slider track
+        valueToPixelPosition: (type: 'music' | 'sfx', value: number) => {
+          const slider = type === 'music' ? this.musicSlider : this.sfxSlider;
+          if (!slider) return null;
+          const { track } = slider;
+          const handleRadius = 12;
+          const sliderX = track.x;
+          const sliderWidth = track.width;
+          const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * Phaser.Math.Clamp(value, 0, 1);
+          return sliderX - sliderWidth / 2 + clampedX;
+        },
+
+        // Simulate dragging a slider by value (triggers actual drag interaction flow)
+        simulateDragSlider: (type: 'music' | 'sfx', startValue: number, endValue: number, steps: number = 10) => {
+          const slider = type === 'music' ? this.musicSlider : this.sfxSlider;
+          const valueText = type === 'music' ? this.musicValueText : this.sfxValueText;
+          const onChange = type === 'music' 
+            ? (value: number) => {
+                this.settings.music_volume = value;
+                this.saveAndApplySettings();
+              }
+            : (value: number) => {
+                this.settings.sfx_volume = value;
+                this.saveAndApplySettings();
+              };
+
+          if (!slider || !valueText) {
+            return { success: false, error: 'Slider not found' };
+          }
+
+          const { track, fill, handle } = slider;
+          const sliderX = track.x;
+          const sliderWidth = track.width;
+          const sliderY = track.y;
+          const handleRadius = 12;
+
+          // Calculate start and end pixel positions
+          const clampedStartValue = Phaser.Math.Clamp(startValue, 0, 1);
+          const clampedEndValue = Phaser.Math.Clamp(endValue, 0, 1);
+          const startPixelX = sliderX - sliderWidth / 2 + handleRadius + (sliderWidth - 2 * handleRadius) * clampedStartValue;
+          const endPixelX = sliderX - sliderWidth / 2 + handleRadius + (sliderWidth - 2 * handleRadius) * clampedEndValue;
+
+          // Simulate pointerdown on handle
+          handle.emit('pointerdown', { x: startPixelX, y: sliderY, isDown: true });
+
+          // Simulate multiple pointermove events for smooth drag
+          const stepSize = (endPixelX - startPixelX) / steps;
+          for (let i = 0; i <= steps; i++) {
+            const currentX = startPixelX + (stepSize * i);
+            
+            // Call updateSliderValue directly to simulate pointermove
+            this.updateSliderValue(currentX, sliderX, sliderWidth, fill, handle, valueText, onChange);
+          }
+
+          // Simulate pointerup
+          this.input.manager.events.emit('pointerup', { x: endPixelX, y: sliderY, isDown: false });
+
+          return { 
+            success: true, 
+            startValue, 
+            endValue, 
+            finalValue: type === 'music' ? this.settings.music_volume : this.settings.sfx_volume 
+          };
+        },
+
+        // Simulate dragging from one pixel position to another
+        simulateDragFromTo: (type: 'music' | 'sfx', startX: number, endX: number, steps: number = 10) => {
+          const slider = type === 'music' ? this.musicSlider : this.sfxSlider;
+          const valueText = type === 'music' ? this.musicValueText : this.sfxValueText;
+          const onChange = type === 'music' 
+            ? (value: number) => {
+                this.settings.music_volume = value;
+                this.saveAndApplySettings();
+              }
+            : (value: number) => {
+                this.settings.sfx_volume = value;
+                this.saveAndApplySettings();
+              };
+
+          if (!slider || !valueText) {
+            return { success: false, error: 'Slider not found' };
+          }
+
+          const { track, fill, handle } = slider;
+          const sliderX = track.x;
+          const sliderWidth = track.width;
+          const sliderY = track.y;
+
+          // Simulate pointerdown on handle at start position
+          handle.emit('pointerdown', { x: startX, y: sliderY, isDown: true });
+
+          // Simulate multiple pointermove events
+          const stepSize = (endX - startX) / steps;
+          for (let i = 0; i <= steps; i++) {
+            const currentX = startX + (stepSize * i);
+            
+            // Call updateSliderValue directly
+            this.updateSliderValue(currentX, sliderX, sliderWidth, fill, handle, valueText, onChange);
+          }
+
+          // Simulate pointerup
+          this.input.manager.events.emit('pointerup', { x: endX, y: sliderY, isDown: false });
+
+          return { 
+            success: true, 
+            startX, 
+            endX, 
+            finalValue: type === 'music' ? this.settings.music_volume : this.settings.sfx_volume 
+          };
         }
       }
     };
