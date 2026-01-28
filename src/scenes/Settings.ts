@@ -21,7 +21,13 @@ export class Settings extends Phaser.Scene {
   }
 
   preload() {
-    // No assets to load for this scene
+    // Load toggle switch graphics
+    this.load.image('toggle-switch-off', 'assets/sprites/toggle-switch-off.png');
+    this.load.image('toggle-switch-on', 'assets/sprites/toggle-switch-on.png');
+
+    // Load slider graphics
+    this.load.image('slider-track', 'assets/sprites/slider-track.png');
+    this.load.image('slider-handle', 'assets/sprites/slider-handle.png');
   }
 
   create() {
@@ -118,76 +124,75 @@ export class Settings extends Phaser.Scene {
   }
 
   private createControlSchemeToggle(startX: number, startY: number) {
-    const buttonWidth = 140;
-    const buttonHeight = 30;
-    const spacing = 20;
+    const toggleWidth = 64; // Toggle switch graphics are 64x64px
+    const spacing = 100; // Increased spacing for toggle graphics
 
-    // Label text - position with proper spacing from left button
-    // Position to the left of WASD button with minimum 25px spacing
-    const labelX = startX - spacing / 2 - buttonWidth / 2 - 25;
+    // Label text - position with proper spacing from left toggle
+    const labelX = startX - spacing / 2 - toggleWidth / 2 - 25;
     this.add.text(labelX, startY, 'Control Scheme', {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0, 0.5);
 
-    // WASD button
-    const wasdButton = this.add.text(startX - spacing / 2 - buttonWidth / 2, startY, 'WASD', {
+    // WASD toggle sprite
+    const wasdToggle = this.add.sprite(
+      startX - spacing / 2,
+      startY + 10, // Position below text labels
+      this.settings.control_scheme === 'wasd' ? 'toggle-switch-on' : 'toggle-switch-off'
+    ).setScale(0.8); // Scale down slightly to fit UI
+
+    wasdToggle.setInteractive({ useHandCursor: true });
+
+    // Arrow Keys toggle sprite
+    const arrowsToggle = this.add.sprite(
+      startX + spacing / 2,
+      startY + 10, // Position below text labels
+      this.settings.control_scheme === 'arrows' ? 'toggle-switch-on' : 'toggle-switch-off'
+    ).setScale(0.8); // Scale down slightly to fit UI
+
+    arrowsToggle.setInteractive({ useHandCursor: true });
+
+    // WASD text label - positioned above toggle sprite
+    const wasdLabel = this.add.text(startX - spacing / 2, startY - 35, 'WASD', {
       fontSize: '12px',
-      color: this.settings.control_scheme === 'wasd' ? '#ffffff' : '#64748B',
+      color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5);
 
-    wasdButton.setInteractive({ useHandCursor: true });
-
-    // Arrow Keys button
-    const arrowsButton = this.add.text(startX + spacing / 2 + buttonWidth / 2, startY, 'Arrow Keys', {
+    // Arrow Keys text label - positioned above toggle sprite
+    const arrowsLabel = this.add.text(startX + spacing / 2, startY - 35, 'Arrow Keys', {
       fontSize: '12px',
-      color: this.settings.control_scheme === 'arrows' ? '#ffffff' : '#64748B',
+      color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5);
 
-    arrowsButton.setInteractive({ useHandCursor: true });
-
-    // Background rectangles for buttons
-    const wasdBg = this.add.rectangle(
-      startX - spacing / 2 - buttonWidth / 2,
-      startY,
-      buttonWidth,
-      buttonHeight,
-      this.settings.control_scheme === 'wasd' ? 0x0EA5A4 : 0x64748B,
-      0.8
-    ).setStrokeStyle(2, 0x94A3B8);
-
-    const arrowsBg = this.add.rectangle(
-      startX + spacing / 2 + buttonWidth / 2,
-      startY,
-      buttonWidth,
-      buttonHeight,
-      this.settings.control_scheme === 'arrows' ? 0x0EA5A4 : 0x64748B,
-      0.8
-    ).setStrokeStyle(2, 0x94A3B8);
+    // Set depths to ensure text is above graphics (depth 200 > depth 100)
+    wasdLabel.setDepth(200);
+    arrowsLabel.setDepth(200);
+    wasdToggle.setDepth(100);
+    arrowsToggle.setDepth(100);
 
     // Store reference
-    this.controlSchemeToggle = { wasdButton, arrowsButton, wasdBg, arrowsBg };
+    this.controlSchemeToggle = { wasdToggle, arrowsToggle, wasdLabel, arrowsLabel };
 
-    // Add hover effects
-    [wasdButton, arrowsButton].forEach(button => {
-      button.on('pointerover', () => {
-        button.setScale(1.05);
+    // Add hover effects to toggles
+    [wasdToggle, arrowsToggle].forEach(toggle => {
+      toggle.on('pointerover', () => {
+        toggle.setScale(0.85); // Slightly larger on hover
       });
 
-      button.on('pointerout', () => {
-        button.setScale(1.0);
+      toggle.on('pointerout', () => {
+        toggle.setScale(0.8); // Back to normal
       });
     });
 
     // Add click handlers
-    wasdButton.on('pointerdown', () => {
+    wasdToggle.on('pointerdown', () => {
       this.setControlScheme('wasd');
     });
 
-    arrowsButton.on('pointerdown', () => {
+    arrowsToggle.on('pointerdown', () => {
       this.setControlScheme('arrows');
     });
   }
@@ -196,15 +201,13 @@ export class Settings extends Phaser.Scene {
     this.settings.control_scheme = scheme;
     this.saveAndApplySettings();
 
-    // Update button appearances
+    // Update toggle appearances
     if (this.controlSchemeToggle) {
-      const { wasdButton, arrowsButton, wasdBg, arrowsBg } = this.controlSchemeToggle;
+      const { wasdToggle, arrowsToggle } = this.controlSchemeToggle;
 
-      wasdButton.setColor(scheme === 'wasd' ? '#ffffff' : '#64748B');
-      arrowsButton.setColor(scheme === 'arrows' ? '#ffffff' : '#64748B');
-
-      wasdBg.setFillStyle(scheme === 'wasd' ? 0x0EA5A4 : 0x64748B);
-      arrowsBg.setFillStyle(scheme === 'arrows' ? 0x0EA5A4 : 0x64748B);
+      // Update toggle sprites based on selected scheme
+      wasdToggle.setTexture(scheme === 'wasd' ? 'toggle-switch-on' : 'toggle-switch-off');
+      arrowsToggle.setTexture(scheme === 'arrows' ? 'toggle-switch-on' : 'toggle-switch-off');
     }
   }
 
@@ -226,20 +229,19 @@ export class Settings extends Phaser.Scene {
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(1, 0.5);
 
-    // Slider track
-    const track = this.add.rectangle(x, y, width, sliderHeight, 0x64748B);
-    track.setStrokeStyle(1, 0x94A3B8);
+    // Slider track - use retro pixel art sprite
+    const track = this.add.sprite(x, y, 'slider-track').setScale(0.8); // Scale to fit UI
+    track.setInteractive({ useHandCursor: true });
 
-    // Slider fill (initial) - account for handle radius
+    // Slider fill (initial) - account for handle radius (scaled to match sprite)
     const handleRadius = 12;
     const clampedX = handleRadius + (width - 2 * handleRadius) * initialValue;
     const fillWidth = clampedX;
     const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, sliderHeight, 0x0EA5A4);
 
-    // Slider handle
+    // Slider handle - use retro pixel art sprite
     const handleX = x - width / 2 + clampedX;
-    const handle = this.add.circle(handleX, y, handleRadius, 0xE6EEF6) as any;
-    handle.setStrokeStyle(2, 0x64748B);
+    const handle = this.add.sprite(handleX, y, 'slider-handle').setScale(0.5); // Scale down significantly to fit UI
     handle.setInteractive({ useHandCursor: true });
 
     // Value text
@@ -276,7 +278,6 @@ export class Settings extends Phaser.Scene {
     });
 
     // Click on track to set value
-    track.setInteractive();
     track.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       this.updateSliderValue(pointer.x, x, width, fill, handle, valueText, onChange);
     });
@@ -287,11 +288,11 @@ export class Settings extends Phaser.Scene {
     sliderX: number,
     sliderWidth: number,
     fill: Phaser.GameObjects.Rectangle,
-    handle: any,
+    handle: Phaser.GameObjects.Sprite,
     valueText: Phaser.GameObjects.Text,
     onChange: (value: number) => void
   ) {
-    // Handle has a radius of 12 pixels - account for this in positioning
+    // Handle has a radius of 12 pixels (scaled to match sprite size) - account for this in positioning
     const handleRadius = 12;
 
     // Calculate the valid range for handle center (handle cannot go beyond track edges)
@@ -370,7 +371,7 @@ export class Settings extends Phaser.Scene {
           if (this.musicSlider && this.musicValueText) {
             const { track, fill, handle } = this.musicSlider;
             const sliderX = track.x;
-            const sliderWidth = track.width;
+            const sliderWidth = 200; // Slider width constant
             const handleRadius = 12;
 
             // Calculate handle position accounting for radius
@@ -394,7 +395,7 @@ export class Settings extends Phaser.Scene {
           if (this.sfxSlider && this.sfxValueText) {
             const { track, fill, handle } = this.sfxSlider;
             const sliderX = track.x;
-            const sliderWidth = track.width;
+            const sliderWidth = 200; // Slider width constant
             const handleRadius = 12;
 
             // Calculate handle position accounting for radius
@@ -460,24 +461,32 @@ export class Settings extends Phaser.Scene {
           this.setControlScheme(scheme);
         },
 
-        getWASDButtonColor: () => {
-          return this.controlSchemeToggle?.wasdButton?.style.color || null;
+        getWASDToggleTexture: () => {
+          return this.controlSchemeToggle?.wasdToggle?.texture?.key || null;
         },
 
-        getArrowsButtonColor: () => {
-          return this.controlSchemeToggle?.arrowsButton?.style.color || null;
+        getArrowsToggleTexture: () => {
+          return this.controlSchemeToggle?.arrowsToggle?.texture?.key || null;
         },
 
-        clickWASDButton: () => {
-          if (this.controlSchemeToggle?.wasdButton?.input) {
-            this.controlSchemeToggle.wasdButton.emit('pointerdown');
+        clickWASDToggle: () => {
+          if (this.controlSchemeToggle?.wasdToggle?.input) {
+            this.controlSchemeToggle.wasdToggle.emit('pointerdown');
           }
         },
 
-        clickArrowsButton: () => {
-          if (this.controlSchemeToggle?.arrowsButton?.input) {
-            this.controlSchemeToggle.arrowsButton.emit('pointerdown');
+        clickArrowsToggle: () => {
+          if (this.controlSchemeToggle?.arrowsToggle?.input) {
+            this.controlSchemeToggle.arrowsToggle.emit('pointerdown');
           }
+        },
+
+        getWASDLabelText: () => {
+          return this.controlSchemeToggle?.wasdLabel?.text || null;
+        },
+
+        getArrowsLabelText: () => {
+          return this.controlSchemeToggle?.arrowsLabel?.text || null;
         },
 
         // Debug command to get all text elements in scene
@@ -502,7 +511,7 @@ export class Settings extends Phaser.Scene {
             y: handle.y,
             trackX: track.x,
             trackY: track.y,
-            trackWidth: track.width
+            trackWidth: 200 // Slider width constant (track is now a sprite)
           };
         },
 
@@ -515,7 +524,7 @@ export class Settings extends Phaser.Scene {
             y: handle.y,
             trackX: track.x,
             trackY: track.y,
-            trackWidth: track.width
+            trackWidth: 200 // Slider width constant (track is now a sprite)
           };
         },
 
@@ -526,7 +535,7 @@ export class Settings extends Phaser.Scene {
           const { track } = slider;
           const handleRadius = 12;
           const sliderX = track.x;
-          const sliderWidth = track.width;
+          const sliderWidth = 200; // Slider width constant (track is now a sprite)
           const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * Phaser.Math.Clamp(value, 0, 1);
           return sliderX - sliderWidth / 2 + clampedX;
         },
@@ -535,7 +544,7 @@ export class Settings extends Phaser.Scene {
         simulateDragSlider: (type: 'music' | 'sfx', startValue: number, endValue: number, steps: number = 10) => {
           const slider = type === 'music' ? this.musicSlider : this.sfxSlider;
           const valueText = type === 'music' ? this.musicValueText : this.sfxValueText;
-          const onChange = type === 'music' 
+          const onChange = type === 'music'
             ? (value: number) => {
                 this.settings.music_volume = value;
                 this.saveAndApplySettings();
@@ -551,7 +560,7 @@ export class Settings extends Phaser.Scene {
 
           const { track, fill, handle } = slider;
           const sliderX = track.x;
-          const sliderWidth = track.width;
+          const sliderWidth = 200; // Slider width constant
           const sliderY = track.y;
           const handleRadius = 12;
 
@@ -568,7 +577,7 @@ export class Settings extends Phaser.Scene {
           const stepSize = (endPixelX - startPixelX) / steps;
           for (let i = 0; i <= steps; i++) {
             const currentX = startPixelX + (stepSize * i);
-            
+
             // Call updateSliderValue directly to simulate pointermove
             this.updateSliderValue(currentX, sliderX, sliderWidth, fill, handle, valueText, onChange);
           }
@@ -576,11 +585,11 @@ export class Settings extends Phaser.Scene {
           // Simulate pointerup
           this.input.manager.events.emit('pointerup', { x: endPixelX, y: sliderY, isDown: false });
 
-          return { 
-            success: true, 
-            startValue, 
-            endValue, 
-            finalValue: type === 'music' ? this.settings.music_volume : this.settings.sfx_volume 
+          return {
+            success: true,
+            startValue,
+            endValue,
+            finalValue: type === 'music' ? this.settings.music_volume : this.settings.sfx_volume
           };
         },
 
@@ -588,7 +597,7 @@ export class Settings extends Phaser.Scene {
         simulateDragFromTo: (type: 'music' | 'sfx', startX: number, endX: number, steps: number = 10) => {
           const slider = type === 'music' ? this.musicSlider : this.sfxSlider;
           const valueText = type === 'music' ? this.musicValueText : this.sfxValueText;
-          const onChange = type === 'music' 
+          const onChange = type === 'music'
             ? (value: number) => {
                 this.settings.music_volume = value;
                 this.saveAndApplySettings();
@@ -604,7 +613,7 @@ export class Settings extends Phaser.Scene {
 
           const { track, fill, handle } = slider;
           const sliderX = track.x;
-          const sliderWidth = track.width;
+          const sliderWidth = 200; // Slider width constant
           const sliderY = track.y;
 
           // Simulate pointerdown on handle at start position
@@ -614,7 +623,7 @@ export class Settings extends Phaser.Scene {
           const stepSize = (endX - startX) / steps;
           for (let i = 0; i <= steps; i++) {
             const currentX = startX + (stepSize * i);
-            
+
             // Call updateSliderValue directly
             this.updateSliderValue(currentX, sliderX, sliderWidth, fill, handle, valueText, onChange);
           }
@@ -622,11 +631,11 @@ export class Settings extends Phaser.Scene {
           // Simulate pointerup
           this.input.manager.events.emit('pointerup', { x: endX, y: sliderY, isDown: false });
 
-          return { 
-            success: true, 
-            startX, 
-            endX, 
-            finalValue: type === 'music' ? this.settings.music_volume : this.settings.sfx_volume 
+          return {
+            success: true,
+            startX,
+            endX,
+            finalValue: type === 'music' ? this.settings.music_volume : this.settings.sfx_volume
           };
         }
       }

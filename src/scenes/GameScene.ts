@@ -54,6 +54,9 @@ export class GameScene extends Phaser.Scene {
       console.warn('Coin sprite load failed; will use placeholder rectangle.');
     }
 
+    // Load HUD panel sprite
+    this.load.image('hudPanel', 'assets/sprites/hud-panel.png');
+
     // Create custom exit sprite - retro pixel art style exit door
     this.createExitSprite();
   }
@@ -364,20 +367,19 @@ export class GameScene extends Phaser.Scene {
   }
 
   private handlePlayerMovement(delta: number) {
-    if (!this.player || !this.cursors || !this.wasdKeys) return;
+    if (!this.player || !this.cursors || !this.wasdKeys) {
+      console.log('handlePlayerMovement: missing player or input objects');
+      return;
+    }
 
     const mazeData = (this.gameState as any).mazeData;
-    if (!mazeData) return;
+    if (!mazeData) {
+      console.log('handlePlayerMovement: no maze data');
+      return;
+    }
 
-    const PLAYER_SPEED = 120; // pixels per second (faster for tile-based movement)
+    const PLAYER_SPEED = 120; // pixels per second
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
-
-    // Ensure player is always at tile center (snap to grid if misaligned)
-    this.snapPlayerToTileCenter();
-
-    // Get current grid position (should always be integers after snapping)
-    const currentGridX = this.gameState.player_position.x;
-    const currentGridY = this.gameState.player_position.y;
 
     // Determine which keys are pressed based on control scheme setting
     let leftPressed = false;
@@ -399,136 +401,100 @@ export class GameScene extends Phaser.Scene {
       downPressed = this.cursors.down.isDown;
     }
 
-    // Calculate target grid position based on input
-    let targetGridX = currentGridX;
-    let targetGridY = currentGridY;
+    // Calculate movement vector based on currently pressed keys
+    let moveX = 0;
+    let moveY = 0;
 
-    // Handle horizontal movement
     if (leftPressed && !rightPressed) {
-      targetGridX = currentGridX - 1;
+      moveX = -1;
     } else if (rightPressed && !leftPressed) {
-      targetGridX = currentGridX + 1;
+      moveX = 1;
     }
 
-    // Handle vertical movement
     if (upPressed && !downPressed) {
-      targetGridY = currentGridY - 1;
+      moveY = -1;
     } else if (downPressed && !upPressed) {
-      targetGridY = currentGridY + 1;
+      moveY = 1;
     }
 
-    // Handle diagonal movement (both directions must be valid)
-    if (targetGridX === currentGridX && targetGridY === currentGridY) {
-      // Only try diagonal if no cardinal movement was set
-      if ((leftPressed || rightPressed) && (upPressed || downPressed)) {
-        const diagX = leftPressed ? -1 : 1;
-        const diagY = upPressed ? -1 : 1;
-        targetGridX = currentGridX + diagX;
-        targetGridY = currentGridY + diagY;
+    // Normalize diagonal movement
+    if (moveX !== 0 && moveY !== 0) {
+      moveX *= 0.707; // 1/sqrt(2) to maintain consistent speed
+      moveY *= 0.707;
+    }
+
+    // Only move if keys are pressed
+    if (moveX !== 0 || moveY !== 0) {
+      // Calculate movement distance for this frame
+      const moveDistance = PLAYER_SPEED * (delta / 1000);
+      const actualMoveX = moveX * moveDistance;
+      const actualMoveY = moveY * moveDistance;
+
+      // Calculate new position
+      let newX = this.player.x + actualMoveX;
+      let newY = this.player.y + actualMoveY;
+
+      // Prevent player from moving into HUD area
+      const hudHeight = (this as any).hudHeight || 0;
+      if (newY - 6 < hudHeight) { // Player sprite is 12px tall, check center point
+        // Only allow horizontal movement if vertical would overlap HUD
+        newX = this.player.x + actualMoveX;
+        newY = this.player.y;
       }
-    }
 
-    // Only move if target position is different and valid
-    if ((targetGridX !== currentGridX || targetGridY !== currentGridY) &&
-        this.canMoveTo(targetGridX, targetGridY, mazeData)) {
-
-      // Calculate target pixel position (tile center)
-      const targetPixelX = offsetX + targetGridX * this.TILE_SIZE + this.TILE_SIZE / 2;
-      const targetPixelY = offsetY + targetGridY * this.TILE_SIZE + this.TILE_SIZE / 2;
-
-      // Calculate movement vector towards target
-      const currentPixelX = this.player.x;
-      const currentPixelY = this.player.y;
-
-      const deltaX = targetPixelX - currentPixelX;
-      const deltaY = targetPixelY - currentPixelY;
-      const distance = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
-
-      // If we're very close to target, snap to it
-      if (distance < 2) {
-        this.player.x = targetPixelX;
-        this.player.y = targetPixelY;
+      // Check collision at new position
+      if (this.canMoveToPixel(newX, newY, mazeData)) {
+        // Movement is valid, update player position
+        this.player.x = newX;
+        this.player.y = newY;
         if (this.playerGlow) {
-          this.playerGlow.x = targetPixelX;
-          this.playerGlow.y = targetPixelY;
+          this.playerGlow.x = newX;
+          this.playerGlow.y = newY;
         }
 
-        // Update game state
-        this.gameState.player_position.x = targetGridX;
-        this.gameState.player_position.y = targetGridY;
+        // Update grid position based on new pixel position
+        const newGridX = Math.round((newX - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
+        const newGridY = Math.round((newY - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
 
-        // Check for coin collection and exit
-        this.checkCoinCollection(targetGridX, targetGridY);
-        this.checkExitReached(targetGridX, targetGridY);
+        // Only update game state if grid position actually changed
+        if (newGridX !== this.gameState.player_position.x || newGridY !== this.gameState.player_position.y) {
+          // Clamp to valid bounds
+          const clampedGridX = Math.max(0, Math.min(newGridX, mazeData.width - 1));
+          const clampedGridY = Math.max(0, Math.min(newGridY, mazeData.height - 1));
 
-        // Update direction indicator
-        const moveX = targetGridX - currentGridX;
-        const moveY = targetGridY - currentGridY;
-        this.updatePlayerDirection(moveX, moveY);
+          this.gameState.player_position.x = clampedGridX;
+          this.gameState.player_position.y = clampedGridY;
+
+          // Check for coin collection and exit (only when entering a new tile)
+          this.checkCoinCollection(clampedGridX, clampedGridY);
+          this.checkExitReached(clampedGridX, clampedGridY);
+
+          // Update direction indicator
+          const dirX = newGridX - Math.round((this.player.x - actualMoveX - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
+          const dirY = newGridY - Math.round((this.player.y - actualMoveY - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
+          this.updatePlayerDirection(dirX, dirY);
+        }
       } else {
-        // Move towards target at constant speed
-        const moveDistance = PLAYER_SPEED * (delta / 1000);
-        const moveX = (deltaX / distance) * moveDistance;
-        const moveY = (deltaY / distance) * moveDistance;
-
-        // Calculate new position
-        let newX = this.player.x + moveX;
-        let newY = this.player.y + moveY;
-
-        // Prevent player from moving into HUD area
-        const hudHeight = (this as any).hudHeight || 0;
-        if (newY - 6 >= hudHeight) { // Player sprite is 12px tall, check center point
-          this.player.x = newX;
-          this.player.y = newY;
+        // Hit a wall - try sliding along the wall
+        // First try horizontal-only movement
+        if (moveX !== 0 && this.canMoveToPixel(this.player.x + actualMoveX, this.player.y, mazeData)) {
+          this.player.x += actualMoveX;
           if (this.playerGlow) {
-            this.playerGlow.x = newX;
-            this.playerGlow.y = newY;
+            this.playerGlow.x = this.player.x;
           }
-        } else {
-          // Only allow horizontal movement if vertical would overlap HUD
-          this.player.x = newX;
-          // Keep vertical position unchanged
+        }
+        // Then try vertical-only movement
+        else if (moveY !== 0 && this.canMoveToPixel(this.player.x, this.player.y + actualMoveY, mazeData)) {
+          this.player.y += actualMoveY;
           if (this.playerGlow) {
-            this.playerGlow.x = newX;
             this.playerGlow.y = this.player.y;
           }
         }
+        // If neither works, player is stuck - no movement
       }
     }
   }
 
-  private snapPlayerToTileCenter(): void {
-    if (!this.player) return;
-
-    const mazeData = (this.gameState as any).mazeData;
-    if (!mazeData) return;
-
-    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
-
-    // Calculate current grid position
-    const currentGridX = Math.round((this.player.x - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
-    const currentGridY = Math.round((this.player.y - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
-
-    // Ensure grid position is within bounds
-    const clampedGridX = Math.max(0, Math.min(currentGridX, mazeData.width - 1));
-    const clampedGridY = Math.max(0, Math.min(currentGridY, mazeData.height - 1));
-
-    // Snap to tile center
-    const targetPixelX = offsetX + clampedGridX * this.TILE_SIZE + this.TILE_SIZE / 2;
-    const targetPixelY = offsetY + clampedGridY * this.TILE_SIZE + this.TILE_SIZE / 2;
-
-    // Apply snapping
-    this.player.x = targetPixelX;
-    this.player.y = targetPixelY;
-    if (this.playerGlow) {
-      this.playerGlow.x = targetPixelX;
-      this.playerGlow.y = targetPixelY;
-    }
-
-    // Update game state to match snapped position
-    this.gameState.player_position.x = clampedGridX;
-    this.gameState.player_position.y = clampedGridY;
-  }
 
   private canMoveTo(gridX: number, gridY: number, mazeData: any): boolean {
     // Check bounds
@@ -538,6 +504,41 @@ export class GameScene extends Phaser.Scene {
 
     // Check if tile is a wall (1 = wall, 0 = floor)
     return mazeData.grid[gridY][gridX] === 0;
+  }
+
+  private canMoveToPixel(pixelX: number, pixelY: number, mazeData: any): boolean {
+    const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+
+    // Player sprite is 24px wide, so collision bounds extend 12px from center
+    const playerHalfWidth = 12; // 24px sprite / 2
+    const playerHalfHeight = 12; // 24px sprite / 2
+
+    // Check all four corners of the player bounding box
+    const corners = [
+      { x: pixelX - playerHalfWidth, y: pixelY - playerHalfHeight }, // top-left
+      { x: pixelX + playerHalfWidth, y: pixelY - playerHalfHeight }, // top-right
+      { x: pixelX - playerHalfWidth, y: pixelY + playerHalfHeight }, // bottom-left
+      { x: pixelX + playerHalfWidth, y: pixelY + playerHalfHeight }  // bottom-right
+    ];
+
+    // Check if all corners are within floor tiles
+    for (const corner of corners) {
+      // Convert corner position to grid position
+      const gridX = Math.floor((corner.x - offsetX) / this.TILE_SIZE);
+      const gridY = Math.floor((corner.y - offsetY) / this.TILE_SIZE);
+
+      // Check bounds
+      if (gridX < 0 || gridX >= mazeData.width || gridY < 0 || gridY >= mazeData.height) {
+        return false;
+      }
+
+      // Check if tile is a wall (1 = wall, 0 = floor)
+      if (mazeData.grid[gridY][gridX] !== 0) {
+        return false;
+      }
+    }
+
+    return true;
   }
 
   private checkCoinCollection(gridX: number, gridY: number): void {
@@ -897,10 +898,26 @@ export class GameScene extends Phaser.Scene {
         innerHeight: window.innerHeight
       });
 
-      // Create HUD background
-      const hudBackground = this.add.graphics();
-      hudBackground.fillStyle(0x1E293B, 0.85); // Slightly more opaque for better contrast
-      hudBackground.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 6); // Slightly more rounded corners
+      // Create HUD background with retro pixel art graphic
+      let hudBackground: Phaser.GameObjects.Sprite | Phaser.GameObjects.Graphics;
+
+      // Try to use the generated retro HUD panel sprite
+      if (this.textures.exists('hudPanel')) {
+        // Use retro pixel art HUD panel
+        hudBackground = this.add.sprite(HUD_WIDTH / 2, HUD_Y + HUD_HEIGHT / 2, 'hudPanel');
+        // Scale the sprite to fit the HUD dimensions
+        const scaleX = HUD_WIDTH / hudBackground.width;
+        const scaleY = HUD_HEIGHT / hudBackground.height;
+        hudBackground.setScale(scaleX, scaleY);
+      } else {
+        // Fallback to graphics if sprite not available
+        console.warn('HUD panel sprite not available; using fallback graphics.');
+        const graphics = this.add.graphics();
+        graphics.fillStyle(0x1E293B, 0.85);
+        graphics.fillRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 6);
+        hudBackground = graphics;
+      }
+
       hudBackground.setDepth(100); // Above game elements
       hudBackground.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
@@ -912,7 +929,8 @@ export class GameScene extends Phaser.Scene {
       // Create timer text on the left side within HUD
       const timerText = this.add.text(HUD_PADDING, HUD_Y + HUD_PADDING, `Time: ${formattedTime}`, {
         fontSize: '16px',
-        color: '#F8FAFC'
+        color: '#F8FAFC',
+        fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
       timerText.setDepth(101); // Above HUD background
       timerText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
@@ -922,7 +940,8 @@ export class GameScene extends Phaser.Scene {
       const totalCoins = mazeData?.coin_positions?.length || 0;
       const coinText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_PADDING, `Coins: ${this.gameState.score}/${totalCoins}`, {
         fontSize: '16px',
-        color: '#FFFFFF' // White for high contrast against dark blue background
+        color: '#FFFFFF', // White for high contrast against dark blue background
+        fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
       coinText.setOrigin(0.5, 0); // Center-align the text
       coinText.setDepth(101); // Above HUD background
@@ -940,7 +959,8 @@ export class GameScene extends Phaser.Scene {
       // Create restart button on the far right side within HUD
       const restartButton = this.add.text(restartButtonX, HUD_Y + HUD_PADDING, 'Restart (R)', {
         fontSize: '14px',
-        color: '#93C5FD'
+        color: '#93C5FD',
+        fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
       restartButton.setOrigin(1, 0); // Right-align the text
       restartButton.setDepth(101); // Above HUD background
@@ -961,7 +981,8 @@ export class GameScene extends Phaser.Scene {
       // Create main menu button to the left of restart button
       const mainMenuButton = this.add.text(mainMenuButtonX, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
         fontSize: '14px',
-        color: '#34D399'
+        color: '#34D399',
+        fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
       mainMenuButton.setOrigin(1, 0); // Right-align the text
       mainMenuButton.setDepth(101); // Above HUD background
@@ -982,7 +1003,8 @@ export class GameScene extends Phaser.Scene {
       // Create objective display below the HUD
       const objectiveText = this.add.text(HUD_WIDTH / 2, HUD_Y + HUD_HEIGHT + 10, 'Collect all coins and reach the exit to win', {
         fontSize: '13px',
-        color: '#CBD5E1'
+        color: '#CBD5E1',
+        fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
       objectiveText.setOrigin(0.5, 0); // Center-align the text
       objectiveText.setDepth(101); // Above HUD background
@@ -1014,51 +1036,25 @@ export class GameScene extends Phaser.Scene {
     const zoomWidth = availableViewportWidth / mazePixelWidth;
     const zoom = Math.min(zoomHeight, zoomWidth, 1.0); // Cap at 1.0 to prevent upscaling
 
-    // Debug logging for scaling verification
-    console.log('Camera zoom calculation:', {
-      displaySize: this.scale.displaySize,
-      gameSize: this.scale.gameSize,
-      viewportWidth: window.innerWidth,
-      viewportHeight: window.innerHeight,
-      availableViewportHeight,
-      availableViewportWidth,
-      hudHeight,
-      mazePixelWidth, mazePixelHeight,
-      zoomHeight, zoomWidth,
-      finalZoom: zoom
-    });
-
     // Position maze below HUD in world coordinates
     const offsetX = 0;
     const offsetY = hudHeight;
 
+    return { offsetX, offsetY, zoom };
+  }
+
+  private setupCameraAndMaze(mazeData: any): void {
+    const { offsetX, offsetY, zoom } = this.getMazeOffsets(mazeData);
+
     // Center the camera on the maze area initially
+    const mazePixelWidth = mazeData.width * this.TILE_SIZE;
+    const mazePixelHeight = mazeData.height * this.TILE_SIZE;
     const mazeCenterX = offsetX + mazePixelWidth / 2;
     const mazeCenterY = offsetY + mazePixelHeight / 2;
     this.cameras.main.centerOn(mazeCenterX, mazeCenterY);
 
     // Apply calculated zoom to ensure maze fits in available viewport space
     this.cameras.main.setZoom(zoom);
-
-    console.log('Camera centering and zoom applied:', {
-      zoom,
-      scrollX: this.cameras.main.scrollX,
-      scrollY: this.cameras.main.scrollY,
-      mazeCenterX, mazeCenterY,
-      mazePixelWidth, mazePixelHeight,
-      availableViewportHeight, availableViewportWidth
-    });
-
-    // Debug maze positioning
-    console.log('Maze positioning debug:', {
-      offsetX, offsetY, hudHeight,
-      mazePixelWidth, mazePixelHeight,
-      mazeCenterX: offsetX + mazePixelWidth / 2,
-      mazeCenterY: offsetY + mazePixelHeight / 2,
-      calculatedZoom: zoom
-    });
-
-    return { offsetX, offsetY, zoom };
   }
 
   private renderMaze() {
@@ -1067,7 +1063,8 @@ export class GameScene extends Phaser.Scene {
 
     const { grid, width, height, start_position } = mazeData;
 
-    // Get maze offsets accounting for HUD space and camera zoom
+    // Setup camera and get maze offsets accounting for HUD space and camera zoom
+    this.setupCameraAndMaze(mazeData);
     const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
 
     // Render each tile
@@ -1508,6 +1505,44 @@ export class GameScene extends Phaser.Scene {
           return this.settings.control_scheme;
         },
 
+        isInputDisabled: () => {
+          return this.isInputDisabled();
+        },
+
+        debugMovement: () => {
+          const mazeData = (this.gameState as any).mazeData;
+          if (!mazeData) return 'No maze data';
+
+          const leftPressed = this.settings.control_scheme === 'wasd' ? this.wasdKeys?.A.isDown : this.cursors?.left.isDown;
+          const rightPressed = this.settings.control_scheme === 'wasd' ? this.wasdKeys?.D.isDown : this.cursors?.right.isDown;
+          const upPressed = this.settings.control_scheme === 'wasd' ? this.wasdKeys?.W.isDown : this.cursors?.up.isDown;
+          const downPressed = this.settings.control_scheme === 'wasd' ? this.wasdKeys?.S.isDown : this.cursors?.down.isDown;
+
+          return {
+            playerExists: !!this.player,
+            inputDisabled: this.isInputDisabled(),
+            controlScheme: this.settings.control_scheme,
+            keyboardEnabled: this.input.keyboard?.enabled,
+            cursorsExist: !!this.cursors,
+            wasdKeysExist: !!this.wasdKeys,
+            keys: {
+              left: leftPressed,
+              right: rightPressed,
+              up: upPressed,
+              down: downPressed,
+              rawW: this.wasdKeys?.W?.isDown,
+              rawA: this.wasdKeys?.A?.isDown,
+              rawS: this.wasdKeys?.S?.isDown,
+              rawD: this.wasdKeys?.D?.isDown,
+              rawUp: this.cursors?.up?.isDown,
+              rawDown: this.cursors?.down?.isDown,
+              rawLeft: this.cursors?.left?.isDown,
+              rawRight: this.cursors?.right?.isDown
+            },
+            playerPos: this.gameState.player_position
+          };
+        },
+
         // Test movement with specific key presses
         testKeyPress: (keyName: string) => {
           let isPressed = false;
@@ -1544,6 +1579,125 @@ export class GameScene extends Phaser.Scene {
           }
 
           return isPressed;
+        },
+
+        // Simulate movement for testing (directly trigger movement)
+        simulateMovement: (direction: string, duration: number = 1) => {
+          if (!this.player) return false;
+
+          const mazeData = (this.gameState as any).mazeData;
+          if (!mazeData) return false;
+
+          // Simulate the movement by directly calling movement logic with simulated key states
+          const PLAYER_SPEED = 120; // pixels per second
+          const { offsetX, offsetY } = this.getMazeOffsets(mazeData);
+
+          // Create simulated key states
+          const simulatedKeys = {
+            left: direction === 'left',
+            right: direction === 'right',
+            up: direction === 'up',
+            down: direction === 'down'
+          };
+
+          // Run movement updates for the specified duration
+          const delta = 16.67; // ~60fps
+          const steps = Math.ceil((duration * 1000) / delta);
+
+          for (let i = 0; i < steps; i++) {
+            // Calculate movement vector based on simulated keys
+            let moveX = 0;
+            let moveY = 0;
+
+            if (simulatedKeys.left) {
+              moveX = -1;
+            } else if (simulatedKeys.right) {
+              moveX = 1;
+            }
+
+            if (simulatedKeys.up) {
+              moveY = -1;
+            } else if (simulatedKeys.down) {
+              moveY = 1;
+            }
+
+            console.log(`Simulate step ${i}:`, { moveX, moveY, direction, playerPos: { x: this.player.x, y: this.player.y } });
+
+            // Normalize diagonal movement (though we're only doing cardinal directions)
+            if (moveX !== 0 && moveY !== 0) {
+              moveX *= 0.707;
+              moveY *= 0.707;
+            }
+
+            // Only move if keys are pressed
+            if (moveX !== 0 || moveY !== 0) {
+              // Calculate movement distance for this frame
+              const moveDistance = PLAYER_SPEED * (delta / 1000);
+              const actualMoveX = moveX * moveDistance;
+              const actualMoveY = moveY * moveDistance;
+
+              // Calculate new position
+              let newX = this.player.x + actualMoveX;
+              let newY = this.player.y + actualMoveY;
+
+              // Prevent player from moving into HUD area
+              const hudHeight = (this as any).hudHeight || 0;
+              if (newY - 6 < hudHeight) {
+                newX = this.player.x + actualMoveX;
+                newY = this.player.y;
+              }
+
+              // Check collision at new position
+              if (this.canMoveToPixel(newX, newY, mazeData)) {
+                // Movement is valid, update player position
+                this.player.x = newX;
+                this.player.y = newY;
+                if (this.playerGlow) {
+                  this.playerGlow.x = newX;
+                  this.playerGlow.y = newY;
+                }
+
+                // Update grid position based on new pixel position
+                const newGridX = Math.round((newX - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
+                const newGridY = Math.round((newY - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
+
+                // Only update game state if grid position actually changed
+                if (newGridX !== this.gameState.player_position.x || newGridY !== this.gameState.player_position.y) {
+                  // Clamp to valid bounds
+                  const clampedGridX = Math.max(0, Math.min(newGridX, mazeData.width - 1));
+                  const clampedGridY = Math.max(0, Math.min(newGridY, mazeData.height - 1));
+
+                  this.gameState.player_position.x = clampedGridX;
+                  this.gameState.player_position.y = clampedGridY;
+
+                  // Check for coin collection and exit (only when entering a new tile)
+                  this.checkCoinCollection(clampedGridX, clampedGridY);
+                  this.checkExitReached(clampedGridX, clampedGridY);
+
+                  // Update direction indicator
+                  const dirX = newGridX - Math.round((this.player.x - actualMoveX - offsetX - this.TILE_SIZE / 2) / this.TILE_SIZE);
+                  const dirY = newGridY - Math.round((this.player.y - actualMoveY - offsetY - this.TILE_SIZE / 2) / this.TILE_SIZE);
+                  this.updatePlayerDirection(dirX, dirY);
+                }
+              } else {
+                // Hit a wall - try sliding along the wall
+                if (moveX !== 0 && this.canMoveToPixel(this.player.x + actualMoveX, this.player.y, mazeData)) {
+                  this.player.x += actualMoveX;
+                  if (this.playerGlow) {
+                    this.playerGlow.x = this.player.x;
+                  }
+                } else if (moveY !== 0 && this.canMoveToPixel(this.player.x, this.player.y + actualMoveY, mazeData)) {
+                  this.player.y += actualMoveY;
+                  if (this.playerGlow) {
+                    this.playerGlow.y = this.player.y;
+                  }
+                }
+                // If neither works, player is stuck
+              }
+            }
+          }
+
+          return true;
         },
 
         // Simulate key press for testing (programmatically trigger movement)
