@@ -153,10 +153,10 @@ export class GameScene extends Phaser.Scene {
 
     // Initialize scene elements
     this.createBackground();
+    this.createUI();  // Create UI first to set hudHeight
     this.renderMaze();
     this.renderCoins();
     this.createPlayer();
-    this.createUI();
 
     // Set up timer
     this.setupTimer();
@@ -177,7 +177,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   private isInputDisabled(): boolean {
-    return (this.cursors as any)?.disabled === true;
+    // Check if cursors are disabled
+    if ((this.cursors as any)?.disabled === true) {
+      return true;
+    }
+
+    // Check if WASD keys are disabled
+    if (this.wasdKeys) {
+      for (const key of Object.values(this.wasdKeys)) {
+        if ((key as any).disabled === true) {
+          return true;
+        }
+      }
+    }
+
+    return false;
   }
 
   private verifyCanvasCentering(): void {
@@ -307,6 +321,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private setupInput() {
+    // Ensure keyboard input is enabled
+    if (this.input.keyboard) {
+      this.input.keyboard.enabled = true;
+    }
+
     // Create cursor keys (arrow keys)
     this.cursors = this.input.keyboard!.createCursorKeys();
 
@@ -657,6 +676,11 @@ export class GameScene extends Phaser.Scene {
         (key as any).disabled = false;
       });
     }
+
+    // Ensure keyboard input is enabled
+    if (this.input.keyboard) {
+      this.input.keyboard.enabled = true;
+    }
   }
 
   private completeLevel(): void {
@@ -722,6 +746,11 @@ export class GameScene extends Phaser.Scene {
       Object.values(this.wasdKeys).forEach((key: Phaser.Input.Keyboard.Key) => {
         (key as any).disabled = true;
       });
+    }
+
+    // Disable keyboard input
+    if (this.input.keyboard) {
+      this.input.keyboard.enabled = false;
     }
   }
 
