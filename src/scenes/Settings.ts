@@ -36,7 +36,7 @@ export class Settings extends Phaser.Scene {
 
     // Create modal background
     const modalWidth = 500;
-    const modalHeight = 480;
+    const modalHeight = 520;
     const modalX = width / 2;
     const modalY = height / 2;
 
@@ -54,8 +54,8 @@ export class Settings extends Phaser.Scene {
     // Create volume controls
     this.createVolumeControls(modalX, modalY - modalHeight / 2 + 80);
 
-    // Create control scheme toggle
-    this.createControlSchemeToggle(modalX, modalY - modalHeight / 2 + 140);
+    // Create control scheme toggle - positioned below volume controls with spacing
+    this.createControlSchemeToggle(modalX, modalY - modalHeight / 2 + 180);
 
     // Create back button
     const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 50, 'Back', {
@@ -123,8 +123,8 @@ export class Settings extends Phaser.Scene {
     const spacing = 20;
 
     // Label text - position with proper spacing from left button
-    // Position far enough left to avoid overlap with buttons
-    const labelX = startX - spacing / 2 - buttonWidth / 2 - 200;
+    // Position to the left of WASD button with minimum 25px spacing
+    const labelX = startX - spacing / 2 - buttonWidth / 2 - 30;
     this.add.text(labelX, startY, 'Control Scheme', {
       fontSize: '14px',
       color: '#E6EEF6',
@@ -219,8 +219,8 @@ export class Settings extends Phaser.Scene {
   ) {
     const sliderHeight = 20; // Define slider height constant
 
-    // Label text
-    this.add.text(x - width / 2 - 10, y, label, {
+    // Label text - increased spacing to prevent overlap
+    this.add.text(x - width / 2 - 25, y, label, {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
@@ -233,7 +233,7 @@ export class Settings extends Phaser.Scene {
     // Slider fill (initial) - account for handle radius
     const handleRadius = 12;
     const clampedX = handleRadius + (width - 2 * handleRadius) * initialValue;
-    const fillWidth = clampedX - handleRadius;
+    const fillWidth = clampedX;
     const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, sliderHeight, 0x0EA5A4);
 
     // Slider handle
@@ -302,8 +302,8 @@ export class Settings extends Phaser.Scene {
     const clampedX = Phaser.Math.Clamp(relativeX, handleRadius, sliderWidth - handleRadius);
     const value = (clampedX - handleRadius) / (sliderWidth - 2 * handleRadius);
 
-    // Update fill width and position (fill should extend to handle center)
-    const fillWidth = clampedX - handleRadius;
+    // Update fill width and position (fill should extend from track left to handle center)
+    const fillWidth = clampedX;
     fill.width = fillWidth;
     fill.x = trackLeft + fillWidth / 2;
 
@@ -375,7 +375,7 @@ export class Settings extends Phaser.Scene {
 
             // Calculate handle position accounting for radius
             const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * clampedValue;
-            const fillWidth = clampedX - handleRadius;
+            const fillWidth = clampedX;
 
             fill.width = fillWidth;
             fill.x = sliderX - sliderWidth / 2 + fillWidth / 2;
@@ -399,7 +399,7 @@ export class Settings extends Phaser.Scene {
 
             // Calculate handle position accounting for radius
             const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * clampedValue;
-            const fillWidth = clampedX - handleRadius;
+            const fillWidth = clampedX;
 
             fill.width = fillWidth;
             fill.x = sliderX - sliderWidth / 2 + fillWidth / 2;
@@ -478,6 +478,19 @@ export class Settings extends Phaser.Scene {
           if (this.controlSchemeToggle?.arrowsButton?.input) {
             this.controlSchemeToggle.arrowsButton.emit('pointerdown');
           }
+        },
+
+        // Debug command to get all text elements in scene
+        getAllTextElements: () => {
+          const textElements = this.children.getAll().filter(child =>
+            child instanceof Phaser.GameObjects.Text
+          ) as Phaser.GameObjects.Text[];
+          return textElements.map(text => ({
+            text: text.text,
+            x: text.x,
+            y: text.y,
+            visible: text.visible
+          }));
         }
       }
     };
