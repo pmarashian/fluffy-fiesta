@@ -1,9 +1,13 @@
-the player sprite is not centered on the maze tiles. the sprite starts out more or less centered on a tile, but when moves, the border contraints to the wall are off, so it moves partially into a wall. then when it changes direction, it's moving along that partially in the wall part, so the sprite just continues to be off maze path and partially in the wall.
+when the game first loads, the player sprite is not on the starting tile. it is about 1.5 tiles down from the starting tile. the player does not respond to arrow keys or WASD keys. if you restart the game, the player starts at the starting tile. when you try to move the player with the arrow keys, the player starts to move (maybe a few pixels) and then just stops. it looks like the starting graphic (green square) is larger than the size of the maze tile.
 
-when the game loads for the first time, the player will not move. you have to restart the level with R or have the time up and then play again, then the player will move with the arrow keys.
+it could be that the player sprite is larger or same size as the maze tiles and is running into collision issues with the walls.
 
-when the player first moves, it leaves behind a shadow version of the player sprite at the starting spot.
+on the settings screen, when you drag a slider, the graphic for the active bar does not scale and translate correctly. when you first load the settings page the slider UI looks fine. it is when you drag the component. this UI bug happens when you actually drag it. the controls schemes component has the text behind the toggle component. and the toggle component looks terrible.
 
-the controls on the settings page are not positioned correctly. the bottom control has the text Control and there is a second word, but it is behind a UI element. As a user I have no idea what the bottom setting is for.
+use the pixel lab mcp to generate graphic(s) to create a retro slider for the slider controls
 
-on the settings page the sliders do not function correctly. As you drag the knob, the active bar (to the left of the knob) moves and scales out of sync with the knob movement.
+use the pixel lab mcp to generate graphic(s) to create retro toggle for the control scheme control
+
+Use a retro font
+
+in the game HUD, it doesn't look profressional. Use pixel lab mcp to create grpahic(s) to create a retro looking cool HUD.
