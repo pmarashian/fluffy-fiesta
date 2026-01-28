@@ -218,8 +218,11 @@ export class GameScene extends Phaser.Scene {
         const playerSprite = this.add.sprite(startX, startY, 'playerSouth');
         // Scale sprite to fit within tile (32px sprite -> 24px display for better visibility)
         playerSprite.setScale(24/32);
-        // Set origin to center for proper positioning (adjusted to visually center the sprite)
-        playerSprite.setOrigin(0.4, 0.5);
+        // Set origin based on actual visible graphic bounds (24x24 area within 48x48 sprite)
+        // Accounting for transparent padding: ~20px left, ~8px top
+        // Visible center: x=(20+44)/2=32, y=(8+32)/2=20 within 48x48 sprite
+        // Origin as fraction: (32/48, 20/48) = (0.667, 0.417)
+        playerSprite.setOrigin(0.667, 0.417);
         // Set depth above maze tiles (0) but below HUD elements (100+)
         playerSprite.setDepth(50);
 
@@ -228,7 +231,7 @@ export class GameScene extends Phaser.Scene {
         // Add a subtle glow by creating a duplicate sprite behind with lower opacity
         const glowSprite = this.add.sprite(startX, startY, 'playerSouth');
         glowSprite.setScale(26/32); // Slightly larger for glow effect, proportionally increased
-        glowSprite.setOrigin(0.4, 0.5); // Match main sprite origin
+        glowSprite.setOrigin(0.667, 0.417); // Match main sprite origin
         glowSprite.setTint(0x00aaff); // Matching bright blue tint
         glowSprite.setAlpha(0.4); // Slightly more opaque for better visibility
         glowSprite.setDepth(49); // Behind the main sprite
