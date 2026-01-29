@@ -167,6 +167,9 @@ export class GameScene extends Phaser.Scene {
     // Set up test seam
     this.setupTestSeam();
 
+    // Set up resize handling for responsive HUD
+    this.setupResizeHandling();
+
     // Verify canvas centering
     this.verifyCanvasCentering();
   }
@@ -921,6 +924,13 @@ export class GameScene extends Phaser.Scene {
       hudBackground.setDepth(100); // Above game elements
       hudBackground.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
+      // Add decorative border to HUD
+      const borderGraphics = this.add.graphics();
+      borderGraphics.lineStyle(2, 0xF8FAFC, 0.8); // Light border
+      borderGraphics.strokeRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 6);
+      borderGraphics.setDepth(99); // Behind HUD background but above game
+      borderGraphics.setScrollFactor(0, 0);
+
       // Format initial time as MM:SS
       const minutes = Math.floor(this.gameState.time_remaining / 60);
       const seconds = this.gameState.time_remaining % 60;
@@ -935,6 +945,14 @@ export class GameScene extends Phaser.Scene {
       timerText.setDepth(101); // Above HUD background
       timerText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
+      // Add visual separator between timer and coins
+      const separator1 = this.add.graphics();
+      separator1.lineStyle(1, 0x475569, 0.5); // Light gray vertical line
+      separator1.moveTo(HUD_PADDING + 120, HUD_Y + HUD_PADDING - 2);
+      separator1.lineTo(HUD_PADDING + 120, HUD_Y + HUD_HEIGHT - HUD_PADDING + 2);
+      separator1.setDepth(100);
+      separator1.setScrollFactor(0, 0);
+
       // Create coin counter in the middle within HUD (showing progress format)
       const mazeData = (this.gameState as any).mazeData;
       const totalCoins = mazeData?.coin_positions?.length || 0;
@@ -947,18 +965,74 @@ export class GameScene extends Phaser.Scene {
       coinText.setDepth(101); // Above HUD background
       coinText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
-      // Calculate button positions with proper spacing
-      const buttonSpacing = 16; // Space between buttons
-      const restartButtonWidth = 90; // Approximate width of "Restart (R)"
+      // Add visual separator between coins and buttons
+      const separator2 = this.add.graphics();
+      separator2.lineStyle(1, 0x475569, 0.5); // Light gray vertical line
+      separator2.moveTo(HUD_WIDTH - 160, HUD_Y + HUD_PADDING - 2);
+      separator2.lineTo(HUD_WIDTH - 160, HUD_Y + HUD_HEIGHT - HUD_PADDING + 2);
+      separator2.setDepth(100);
+      separator2.setScrollFactor(0, 0);
 
-      // Position restart button on the far right
-      const restartButtonX = HUD_WIDTH - HUD_PADDING;
-      // Position main menu button to the left of restart button
-      const mainMenuButtonX = restartButtonX - restartButtonWidth - buttonSpacing;
+      // Calculate responsive button positions based on available viewport width
+      const buttonSpacing = 20; // Space between buttons
+      const restartButtonBgWidth = 90; // Width of restart button background
+      const mainMenuButtonWidth = 120; // Width of main menu button background
 
-      // Create restart button on the far right side within HUD
-      const restartButton = this.add.text(restartButtonX, HUD_Y + HUD_PADDING, 'Restart (R)', {
-        fontSize: '14px',
+      // Calculate minimum required space for buttons (with some buffer)
+      const minButtonSpace = restartButtonBgWidth + mainMenuButtonWidth + buttonSpacing + HUD_PADDING * 2;
+
+      // Calculate available space after accounting for timer, coin text, and separators
+      const timerSectionWidth = 120; // Timer text + separator
+      const coinSectionWidth = 140; // Coin text (centered, so account for half on each side)
+      const usedSpace = timerSectionWidth + coinSectionWidth + HUD_PADDING * 2;
+      const availableButtonSpace = HUD_WIDTH - usedSpace;
+
+      let restartButtonX: number;
+      let mainMenuButtonX: number;
+      let buttonsStacked = false;
+
+      // Responsive positioning logic based on available space
+      if (availableButtonSpace >= minButtonSpace) {
+        // Wide viewport: Full spacing between buttons
+        restartButtonX = HUD_WIDTH - HUD_PADDING - 4;
+        mainMenuButtonX = restartButtonX - restartButtonBgWidth - buttonSpacing;
+      } else if (availableButtonSpace >= minButtonSpace * 0.75) {
+        // Medium viewport: Reduced spacing
+        const reducedSpacing = Math.max(5, buttonSpacing * 0.5);
+        restartButtonX = HUD_WIDTH - HUD_PADDING - 4;
+        mainMenuButtonX = restartButtonX - restartButtonBgWidth - reducedSpacing;
+      } else {
+        // Narrow viewport: Stack buttons vertically or reduce button text
+        buttonsStacked = true;
+        // Position both buttons on the right, but with main menu below restart
+        restartButtonX = HUD_WIDTH - HUD_PADDING - 4;
+        // For stacked layout, we'll position main menu button below restart button
+        // This will be handled in the button creation section
+        mainMenuButtonX = restartButtonX; // Same X position for stacking
+      }
+
+      // Create restart button with background panel
+      const restartButtonHeight = 20;
+      let restartButtonY = HUD_Y + HUD_PADDING;
+
+      // Adjust Y position for stacked layout
+      if (buttonsStacked) {
+        // Move restart button up slightly in stacked layout to make room for main menu below
+        restartButtonY = HUD_Y + HUD_PADDING - 2;
+      }
+
+      const restartButtonBg = this.add.graphics();
+      restartButtonBg.fillStyle(0x1E293B, 0.9); // Dark background
+      restartButtonBg.lineStyle(2, 0x93C5FD, 1); // Blue border
+      restartButtonBg.fillRoundedRect(restartButtonX - restartButtonBgWidth - 4, restartButtonY - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
+      restartButtonBg.strokeRoundedRect(restartButtonX - restartButtonBgWidth - 4, restartButtonY - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
+      restartButtonBg.setDepth(100); // Behind text
+      restartButtonBg.setScrollFactor(0, 0);
+
+      // Use shorter text for narrow viewports
+      const restartButtonText = buttonsStacked ? 'Restart' : 'Restart (R)';
+      const restartButton = this.add.text(restartButtonX - 4, restartButtonY, restartButtonText, {
+        fontSize: '12px',
         color: '#93C5FD',
         fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
@@ -970,21 +1044,75 @@ export class GameScene extends Phaser.Scene {
       // Add hover effects to restart button
       restartButton.on('pointerover', () => {
         restartButton.setColor('#DBEAFE'); // Lighter blue on hover
+        // Redraw background with hover color
+        restartButtonBg.clear();
+        restartButtonBg.fillStyle(0x1E293B, 0.9);
+        restartButtonBg.lineStyle(2, 0xDBEAFE, 1); // Lighter border on hover
+        restartButtonBg.fillRoundedRect(restartButtonX - restartButtonBgWidth - 4, restartButtonY - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
+        restartButtonBg.strokeRoundedRect(restartButtonX - restartButtonBgWidth - 4, restartButtonY - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
       });
       restartButton.on('pointerout', () => {
         restartButton.setColor('#93C5FD'); // Back to original blue
+        // Redraw background with original color
+        restartButtonBg.clear();
+        restartButtonBg.fillStyle(0x1E293B, 0.9);
+        restartButtonBg.lineStyle(2, 0x93C5FD, 1); // Back to original border
+        restartButtonBg.fillRoundedRect(restartButtonX - restartButtonBgWidth - 4, restartButtonY - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
+        restartButtonBg.strokeRoundedRect(restartButtonX - restartButtonBgWidth - 4, restartButtonY - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
       });
       restartButton.on('pointerdown', () => {
         this.restartLevel();
       });
 
-      // Create main menu button to the left of restart button
-      const mainMenuButton = this.add.text(mainMenuButtonX, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
-        fontSize: '14px',
+      // Create main menu button with background panel
+      const mainMenuButtonHeight = 20;
+      let mainMenuButtonY = HUD_Y + HUD_PADDING;
+
+      // Position main menu button below restart button in stacked layout
+      if (buttonsStacked) {
+        mainMenuButtonY = restartButtonY + restartButtonHeight + 4; // Below restart button with small gap
+      }
+
+      const mainMenuButtonBg = this.add.graphics();
+      mainMenuButtonBg.fillStyle(0x1E293B, 0.9); // Dark background
+      mainMenuButtonBg.lineStyle(2, 0x34D399, 1); // Green border
+
+      if (buttonsStacked) {
+        // In stacked layout, center the main menu button horizontally with the restart button
+        const mainMenuButtonXCenter = restartButtonX - restartButtonBgWidth / 2;
+        mainMenuButtonBg.fillRoundedRect(mainMenuButtonXCenter - mainMenuButtonWidth / 2 - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+        mainMenuButtonBg.strokeRoundedRect(mainMenuButtonXCenter - mainMenuButtonWidth / 2 - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+      } else {
+        // Normal horizontal layout
+        mainMenuButtonBg.fillRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+        mainMenuButtonBg.strokeRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+      }
+
+      mainMenuButtonBg.setDepth(100); // Behind text
+      mainMenuButtonBg.setScrollFactor(0, 0);
+
+      // Use shorter text for narrow viewports
+      const mainMenuButtonText = buttonsStacked ? 'Menu' : 'Main Menu (M)';
+      let mainMenuButtonXPos = mainMenuButtonX - 4;
+
+      if (buttonsStacked) {
+        // Center the text horizontally with the background in stacked layout
+        const mainMenuButtonXCenter = restartButtonX - restartButtonBgWidth / 2;
+        mainMenuButtonXPos = mainMenuButtonXCenter;
+      }
+
+      const mainMenuButton = this.add.text(mainMenuButtonXPos, mainMenuButtonY, mainMenuButtonText, {
+        fontSize: '12px',
         color: '#34D399',
         fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
-      mainMenuButton.setOrigin(1, 0); // Right-align the text
+
+      if (buttonsStacked) {
+        mainMenuButton.setOrigin(0.5, 0); // Center-align the text for stacked layout
+      } else {
+        mainMenuButton.setOrigin(1, 0); // Right-align the text for horizontal layout
+      }
+
       mainMenuButton.setDepth(101); // Above HUD background
       mainMenuButton.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
       mainMenuButton.setInteractive({ useHandCursor: true });
@@ -992,9 +1120,33 @@ export class GameScene extends Phaser.Scene {
       // Add hover effects to main menu button
       mainMenuButton.on('pointerover', () => {
         mainMenuButton.setColor('#6EE7B7'); // Lighter green on hover
+        // Redraw background with hover color
+        mainMenuButtonBg.clear();
+        mainMenuButtonBg.fillStyle(0x1E293B, 0.9);
+        mainMenuButtonBg.lineStyle(2, 0x6EE7B7, 1); // Lighter border on hover
+        if (buttonsStacked) {
+          const mainMenuButtonXCenter = restartButtonX - restartButtonBgWidth / 2;
+          mainMenuButtonBg.fillRoundedRect(mainMenuButtonXCenter - mainMenuButtonWidth / 2 - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+          mainMenuButtonBg.strokeRoundedRect(mainMenuButtonXCenter - mainMenuButtonWidth / 2 - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+        } else {
+          mainMenuButtonBg.fillRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+          mainMenuButtonBg.strokeRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+        }
       });
       mainMenuButton.on('pointerout', () => {
         mainMenuButton.setColor('#34D399'); // Back to original green
+        // Redraw background with original color
+        mainMenuButtonBg.clear();
+        mainMenuButtonBg.fillStyle(0x1E293B, 0.9);
+        mainMenuButtonBg.lineStyle(2, 0x34D399, 1); // Back to original border
+        if (buttonsStacked) {
+          const mainMenuButtonXCenter = restartButtonX - restartButtonBgWidth / 2;
+          mainMenuButtonBg.fillRoundedRect(mainMenuButtonXCenter - mainMenuButtonWidth / 2 - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+          mainMenuButtonBg.strokeRoundedRect(mainMenuButtonXCenter - mainMenuButtonWidth / 2 - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+        } else {
+          mainMenuButtonBg.fillRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+          mainMenuButtonBg.strokeRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, mainMenuButtonY - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+        }
       });
       mainMenuButton.on('pointerdown', () => {
         this.returnToMainMenu();
@@ -1010,8 +1162,15 @@ export class GameScene extends Phaser.Scene {
       objectiveText.setDepth(101); // Above HUD background
       objectiveText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
-      // Store HUD height for maze positioning (include objective text height)
-      (this as any).hudHeight = HUD_HEIGHT + HUD_Y + 24; // Add space for objective text
+      // Store HUD height for maze positioning (include objective text and stacked buttons height)
+      let totalHudHeight = HUD_HEIGHT + HUD_Y + 24; // Base height + objective text space
+
+      // Add extra height for stacked buttons
+      if (buttonsStacked) {
+        totalHudHeight += restartButtonHeight + 4; // Add height for the second stacked button
+      }
+
+      (this as any).hudHeight = totalHudHeight;
     } catch (error) {
       console.error('HUD rendering failed.');
       // Continue game without HUD
@@ -1213,6 +1372,18 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private setupResizeHandling() {
+    // Listen for scale manager resize events
+    this.scale.on('resize', () => {
+      // Rebuild UI when viewport changes
+      this.children.removeAll();
+      this.createBackground();
+      this.createUI();
+      this.renderCoins();
+      this.createPlayer();
+    });
+  }
+
   private setupTestSeam() {
     const mazeData = (this.gameState as any).mazeData;
 
@@ -1312,6 +1483,63 @@ export class GameScene extends Phaser.Scene {
           return this.scene.key !== 'GameScene';
         },
         getMazeSeed: () => this.gameState.maze_seed,
+
+        // HUD button positioning test commands
+        getButtonLayout: () => {
+          const HUD_WIDTH = this.scale.displaySize.width;
+          const timerSectionWidth = 120;
+          const coinSectionWidth = 140;
+          const usedSpace = timerSectionWidth + coinSectionWidth + 12 * 2; // padding
+          const availableButtonSpace = HUD_WIDTH - usedSpace;
+          const minButtonSpace = 90 + 120 + 20; // restart + main menu + spacing
+
+          return {
+            viewportWidth: window.innerWidth,
+            hudWidth: HUD_WIDTH,
+            usedSpace,
+            availableButtonSpace,
+            minButtonSpace,
+            buttonsStacked: availableButtonSpace < minButtonSpace,
+            layoutMode: availableButtonSpace >= minButtonSpace ? 'horizontal' : 'stacked'
+          };
+        },
+
+        getRestartButtonPosition: () => {
+          const children = this.children.getAll();
+          const restartButton = children.find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Restart')
+          ) as Phaser.GameObjects.Text;
+
+          if (restartButton) {
+            return {
+              x: restartButton.x,
+              y: restartButton.y,
+              text: restartButton.text,
+              visible: restartButton.visible
+            };
+          }
+          return null;
+        },
+
+        getMainMenuButtonPosition: () => {
+          const children = this.children.getAll();
+          const mainMenuButton = children.find(child =>
+            child instanceof Phaser.GameObjects.Text &&
+            (child as Phaser.GameObjects.Text).text.includes('Main Menu') ||
+            (child as Phaser.GameObjects.Text).text.includes('Menu')
+          ) as Phaser.GameObjects.Text;
+
+          if (mainMenuButton) {
+            return {
+              x: mainMenuButton.x,
+              y: mainMenuButton.y,
+              text: mainMenuButton.text,
+              visible: mainMenuButton.visible
+            };
+          }
+          return null;
+        },
         getMazeData: () => mazeData,
         setTimer: (seconds: number) => {
           this.gameState.time_remaining = seconds;

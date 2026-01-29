@@ -1,5 +1,1 @@
-The player sprite is not moving with the WASD or arrow keys.
-
-On the settings page, it needs a lot of work. The UI layout is off, the custom graphic UI controls don't look good.
-
-On the game page, the HUD needs some work. It's just a boring box with text. The options Menu and Restart overlap depending on the browser resolution
+The player sprite is not moving with the WASD or arrow keys. This needs to be validated with the screenshot analyser mcp. take multiple screenshots before and after WASD and arrow keys have been pressed. visually validate that the player sprite has moved.

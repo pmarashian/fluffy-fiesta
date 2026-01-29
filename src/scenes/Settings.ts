@@ -42,7 +42,7 @@ export class Settings extends Phaser.Scene {
 
     // Create modal background
     const modalWidth = 500;
-    const modalHeight = 520;
+    const modalHeight = 380; // Adjusted height for better proportions
     const modalX = width / 2;
     const modalY = height / 2;
 
@@ -60,11 +60,11 @@ export class Settings extends Phaser.Scene {
     // Create volume controls
     this.createVolumeControls(modalX, modalY - modalHeight / 2 + 80);
 
-    // Create control scheme toggle - positioned below volume controls with spacing
+    // Create control scheme toggle - positioned below volume controls with consistent spacing
     this.createControlSchemeToggle(modalX, modalY - modalHeight / 2 + 180);
 
-    // Create back button
-    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 50, 'Back', {
+    // Create back button - positioned with consistent spacing from control scheme
+    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 40, 'Back', {
       fontSize: '18px',
       color: '#94A3B8',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
@@ -92,7 +92,7 @@ export class Settings extends Phaser.Scene {
 
   private createVolumeControls(startX: number, startY: number) {
     const sliderWidth = 200;
-    const spacing = 60;
+    const spacing = 50; // Reduced spacing for better vertical rhythm
 
     // Music Volume Slider
     this.createVolumeSlider(
@@ -124,45 +124,43 @@ export class Settings extends Phaser.Scene {
   }
 
   private createControlSchemeToggle(startX: number, startY: number) {
-    const toggleWidth = 64; // Toggle switch graphics are 64x64px
-    const spacing = 100; // Increased spacing for toggle graphics
+    const spacing = 120; // Increased spacing for better separation
 
-    // Label text - position with proper spacing from left toggle
-    const labelX = startX - spacing / 2 - toggleWidth / 2 - 25;
-    this.add.text(labelX, startY, 'Control Scheme', {
+    // Label text - centered above toggles with consistent spacing
+    this.add.text(startX, startY - 20, 'Control Scheme', {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
-    }).setOrigin(0, 0.5);
+    }).setOrigin(0.5, 0.5); // Centered above both toggles
 
-    // WASD toggle sprite
+    // WASD toggle sprite - positioned left of center
     const wasdToggle = this.add.sprite(
       startX - spacing / 2,
-      startY + 10, // Position below text labels
+      startY + 30, // Position below centered label with proper spacing
       this.settings.control_scheme === 'wasd' ? 'toggle-switch-on' : 'toggle-switch-off'
-    ).setScale(0.8); // Scale down slightly to fit UI
+    ).setScale(0.8); // Better visibility while maintaining retro aesthetic
 
     wasdToggle.setInteractive({ useHandCursor: true });
 
-    // Arrow Keys toggle sprite
+    // Arrow Keys toggle sprite - positioned right of center
     const arrowsToggle = this.add.sprite(
       startX + spacing / 2,
-      startY + 10, // Position below text labels
+      startY + 30, // Position below centered label with proper spacing
       this.settings.control_scheme === 'arrows' ? 'toggle-switch-on' : 'toggle-switch-off'
-    ).setScale(0.8); // Scale down slightly to fit UI
+    ).setScale(0.8); // Better visibility while maintaining retro aesthetic
 
     arrowsToggle.setInteractive({ useHandCursor: true });
 
-    // WASD text label - positioned above toggle sprite
-    const wasdLabel = this.add.text(startX - spacing / 2, startY - 35, 'WASD', {
-      fontSize: '12px',
+    // WASD text label - positioned below toggle sprite
+    const wasdLabel = this.add.text(startX - spacing / 2, startY + 55, 'WASD', {
+      fontSize: '11px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5);
 
-    // Arrow Keys text label - positioned above toggle sprite
-    const arrowsLabel = this.add.text(startX + spacing / 2, startY - 35, 'Arrow Keys', {
-      fontSize: '12px',
+    // Arrow Keys text label - positioned below toggle sprite
+    const arrowsLabel = this.add.text(startX + spacing / 2, startY + 55, 'Arrow Keys', {
+      fontSize: '11px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5);
@@ -176,14 +174,25 @@ export class Settings extends Phaser.Scene {
     // Store reference
     this.controlSchemeToggle = { wasdToggle, arrowsToggle, wasdLabel, arrowsLabel };
 
-    // Add hover effects to toggles
+    // Add enhanced hover and active effects to toggles
     [wasdToggle, arrowsToggle].forEach(toggle => {
       toggle.on('pointerover', () => {
-        toggle.setScale(0.85); // Slightly larger on hover
+        toggle.setScale(0.9); // Slightly larger on hover (from 0.8 base)
+        toggle.setTint(0xE6EEF6); // Light tint on hover for better feedback
       });
 
       toggle.on('pointerout', () => {
         toggle.setScale(0.8); // Back to normal
+        toggle.clearTint();
+      });
+
+      toggle.on('pointerdown', () => {
+        toggle.setTint(0xCBD5E1); // Darker tint when pressed
+      });
+
+      toggle.on('pointerup', () => {
+        toggle.clearTint();
+        toggle.setScale(0.9); // Stay at hover scale after click
       });
     });
 
@@ -208,6 +217,12 @@ export class Settings extends Phaser.Scene {
       // Update toggle sprites based on selected scheme
       wasdToggle.setTexture(scheme === 'wasd' ? 'toggle-switch-on' : 'toggle-switch-off');
       arrowsToggle.setTexture(scheme === 'arrows' ? 'toggle-switch-on' : 'toggle-switch-off');
+
+      // Ensure proper scaling and tint after texture change
+      wasdToggle.setScale(0.8);
+      arrowsToggle.setScale(0.8);
+      wasdToggle.clearTint();
+      arrowsToggle.clearTint();
     }
   }
 
@@ -222,26 +237,26 @@ export class Settings extends Phaser.Scene {
   ) {
     const sliderHeight = 20; // Define slider height constant
 
-    // Label text - increased spacing to prevent overlap
-    this.add.text(x - width / 2 - 25, y, label, {
+    // Label text - positioned consistently with proper spacing
+    this.add.text(x - width / 2 - 40, y, label, {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
-    }).setOrigin(1, 0.5);
+    }).setOrigin(1, 0.5); // Right-aligned to slider track
 
-    // Slider track - use retro pixel art sprite
-    const track = this.add.sprite(x, y, 'slider-track').setScale(0.8); // Scale to fit UI
+    // Slider track - use retro pixel art sprite with better scaling
+    const track = this.add.sprite(x, y, 'slider-track').setScale(1.0); // Full size for better retro aesthetic
     track.setInteractive({ useHandCursor: true });
 
     // Slider fill (initial) - account for handle radius (scaled to match sprite)
-    const handleRadius = 12;
+    const handleRadius = 16; // Increased for better visibility with larger handle
     const clampedX = handleRadius + (width - 2 * handleRadius) * initialValue;
     const fillWidth = clampedX;
     const fill = this.add.rectangle(x - width / 2 + fillWidth / 2, y, fillWidth, sliderHeight, 0x0EA5A4);
 
-    // Slider handle - use retro pixel art sprite
+    // Slider handle - use retro pixel art sprite with better scaling
     const handleX = x - width / 2 + clampedX;
-    const handle = this.add.sprite(handleX, y, 'slider-handle').setScale(0.5); // Scale down significantly to fit UI
+    const handle = this.add.sprite(handleX, y, 'slider-handle').setScale(0.8); // Better visibility while maintaining retro look
     handle.setInteractive({ useHandCursor: true });
 
     // Value text
@@ -260,11 +275,31 @@ export class Settings extends Phaser.Scene {
       this.sfxValueText = valueText;
     }
 
+    // Add hover effects for better UX
+    track.on('pointerover', () => {
+      track.setTint(0x94A3B8); // Light blue tint on hover
+    });
+
+    track.on('pointerout', () => {
+      track.clearTint();
+    });
+
+    handle.on('pointerover', () => {
+      handle.setTint(0xE6EEF6); // Light tint on hover
+      handle.setScale(0.9); // Slightly larger on hover
+    });
+
+    handle.on('pointerout', () => {
+      handle.clearTint();
+      handle.setScale(0.8); // Back to normal size
+    });
+
     // Handle dragging
     let isDragging = false;
 
     handle.on('pointerdown', () => {
       isDragging = true;
+      handle.setTint(0xCBD5E1); // Darker tint when active
     });
 
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
@@ -275,6 +310,7 @@ export class Settings extends Phaser.Scene {
 
     this.input.on('pointerup', () => {
       isDragging = false;
+      handle.clearTint(); // Clear active tint
     });
 
     // Click on track to set value
@@ -292,8 +328,8 @@ export class Settings extends Phaser.Scene {
     valueText: Phaser.GameObjects.Text,
     onChange: (value: number) => void
   ) {
-    // Handle has a radius of 12 pixels (scaled to match sprite size) - account for this in positioning
-    const handleRadius = 12;
+    // Handle has a radius of 16 pixels (scaled to match sprite size) - account for this in positioning
+    const handleRadius = 16;
 
     // Calculate the valid range for handle center (handle cannot go beyond track edges)
     const trackLeft = sliderX - sliderWidth / 2;
@@ -372,7 +408,7 @@ export class Settings extends Phaser.Scene {
             const { track, fill, handle } = this.musicSlider;
             const sliderX = track.x;
             const sliderWidth = 200; // Slider width constant
-            const handleRadius = 12;
+            const handleRadius = 16; // Updated handle radius
 
             // Calculate handle position accounting for radius
             const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * clampedValue;
@@ -396,7 +432,7 @@ export class Settings extends Phaser.Scene {
             const { track, fill, handle } = this.sfxSlider;
             const sliderX = track.x;
             const sliderWidth = 200; // Slider width constant
-            const handleRadius = 12;
+            const handleRadius = 16; // Updated handle radius
 
             // Calculate handle position accounting for radius
             const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * clampedValue;
@@ -533,7 +569,7 @@ export class Settings extends Phaser.Scene {
           const slider = type === 'music' ? this.musicSlider : this.sfxSlider;
           if (!slider) return null;
           const { track } = slider;
-          const handleRadius = 12;
+          const handleRadius = 16; // Updated handle radius
           const sliderX = track.x;
           const sliderWidth = 200; // Slider width constant (track is now a sprite)
           const clampedX = handleRadius + (sliderWidth - 2 * handleRadius) * Phaser.Math.Clamp(value, 0, 1);
@@ -562,7 +598,7 @@ export class Settings extends Phaser.Scene {
           const sliderX = track.x;
           const sliderWidth = 200; // Slider width constant
           const sliderY = track.y;
-          const handleRadius = 12;
+          const handleRadius = 16; // Updated handle radius
 
           // Calculate start and end pixel positions
           const clampedStartValue = Phaser.Math.Clamp(startValue, 0, 1);
