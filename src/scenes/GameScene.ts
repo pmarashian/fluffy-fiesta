@@ -921,6 +921,13 @@ export class GameScene extends Phaser.Scene {
       hudBackground.setDepth(100); // Above game elements
       hudBackground.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
+      // Add decorative border to HUD
+      const borderGraphics = this.add.graphics();
+      borderGraphics.lineStyle(2, 0xF8FAFC, 0.8); // Light border
+      borderGraphics.strokeRoundedRect(0, HUD_Y, HUD_WIDTH, HUD_HEIGHT, 6);
+      borderGraphics.setDepth(99); // Behind HUD background but above game
+      borderGraphics.setScrollFactor(0, 0);
+
       // Format initial time as MM:SS
       const minutes = Math.floor(this.gameState.time_remaining / 60);
       const seconds = this.gameState.time_remaining % 60;
@@ -935,6 +942,14 @@ export class GameScene extends Phaser.Scene {
       timerText.setDepth(101); // Above HUD background
       timerText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
+      // Add visual separator between timer and coins
+      const separator1 = this.add.graphics();
+      separator1.lineStyle(1, 0x475569, 0.5); // Light gray vertical line
+      separator1.moveTo(HUD_PADDING + 120, HUD_Y + HUD_PADDING - 2);
+      separator1.lineTo(HUD_PADDING + 120, HUD_Y + HUD_HEIGHT - HUD_PADDING + 2);
+      separator1.setDepth(100);
+      separator1.setScrollFactor(0, 0);
+
       // Create coin counter in the middle within HUD (showing progress format)
       const mazeData = (this.gameState as any).mazeData;
       const totalCoins = mazeData?.coin_positions?.length || 0;
@@ -947,18 +962,35 @@ export class GameScene extends Phaser.Scene {
       coinText.setDepth(101); // Above HUD background
       coinText.setScrollFactor(0, 0); // Fixed to camera viewport (camera space)
 
+      // Add visual separator between coins and buttons
+      const separator2 = this.add.graphics();
+      separator2.lineStyle(1, 0x475569, 0.5); // Light gray vertical line
+      separator2.moveTo(HUD_WIDTH - 160, HUD_Y + HUD_PADDING - 2);
+      separator2.lineTo(HUD_WIDTH - 160, HUD_Y + HUD_HEIGHT - HUD_PADDING + 2);
+      separator2.setDepth(100);
+      separator2.setScrollFactor(0, 0);
+
       // Calculate button positions with proper spacing
-      const buttonSpacing = 16; // Space between buttons
-      const restartButtonWidth = 90; // Approximate width of "Restart (R)"
+      const buttonSpacing = 20; // Space between buttons
+      const restartButtonBgWidth = 90; // Width of restart button background
 
-      // Position restart button on the far right
-      const restartButtonX = HUD_WIDTH - HUD_PADDING;
+      // Position restart button on the far right (accounting for background)
+      const restartButtonX = HUD_WIDTH - HUD_PADDING - 4;
       // Position main menu button to the left of restart button
-      const mainMenuButtonX = restartButtonX - restartButtonWidth - buttonSpacing;
+      const mainMenuButtonX = restartButtonX - restartButtonBgWidth - buttonSpacing;
 
-      // Create restart button on the far right side within HUD
-      const restartButton = this.add.text(restartButtonX, HUD_Y + HUD_PADDING, 'Restart (R)', {
-        fontSize: '14px',
+      // Create restart button with background panel
+      const restartButtonHeight = 20;
+      const restartButtonBg = this.add.graphics();
+      restartButtonBg.fillStyle(0x1E293B, 0.9); // Dark background
+      restartButtonBg.lineStyle(2, 0x93C5FD, 1); // Blue border
+      restartButtonBg.fillRoundedRect(restartButtonX - restartButtonBgWidth - 4, HUD_Y + HUD_PADDING - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
+      restartButtonBg.strokeRoundedRect(restartButtonX - restartButtonBgWidth - 4, HUD_Y + HUD_PADDING - 2, restartButtonBgWidth + 8, restartButtonHeight + 4, 4);
+      restartButtonBg.setDepth(100); // Behind text
+      restartButtonBg.setScrollFactor(0, 0);
+
+      const restartButton = this.add.text(restartButtonX - 4, HUD_Y + HUD_PADDING, 'Restart (R)', {
+        fontSize: '12px',
         color: '#93C5FD',
         fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
@@ -970,17 +1002,29 @@ export class GameScene extends Phaser.Scene {
       // Add hover effects to restart button
       restartButton.on('pointerover', () => {
         restartButton.setColor('#DBEAFE'); // Lighter blue on hover
+        restartButtonBg.lineStyle(2, 0xDBEAFE, 1); // Lighter border on hover
       });
       restartButton.on('pointerout', () => {
         restartButton.setColor('#93C5FD'); // Back to original blue
+        restartButtonBg.lineStyle(2, 0x93C5FD, 1); // Back to original border
       });
       restartButton.on('pointerdown', () => {
         this.restartLevel();
       });
 
-      // Create main menu button to the left of restart button
-      const mainMenuButton = this.add.text(mainMenuButtonX, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
-        fontSize: '14px',
+      // Create main menu button with background panel
+      const mainMenuButtonWidth = 120;
+      const mainMenuButtonHeight = 20;
+      const mainMenuButtonBg = this.add.graphics();
+      mainMenuButtonBg.fillStyle(0x1E293B, 0.9); // Dark background
+      mainMenuButtonBg.lineStyle(2, 0x34D399, 1); // Green border
+      mainMenuButtonBg.fillRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, HUD_Y + HUD_PADDING - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+      mainMenuButtonBg.strokeRoundedRect(mainMenuButtonX - mainMenuButtonWidth - 4, HUD_Y + HUD_PADDING - 2, mainMenuButtonWidth + 8, mainMenuButtonHeight + 4, 4);
+      mainMenuButtonBg.setDepth(100); // Behind text
+      mainMenuButtonBg.setScrollFactor(0, 0);
+
+      const mainMenuButton = this.add.text(mainMenuButtonX - 4, HUD_Y + HUD_PADDING, 'Main Menu (M)', {
+        fontSize: '12px',
         color: '#34D399',
         fontFamily: '"Press Start 2P", "Courier New", monospace'
       });
@@ -992,9 +1036,11 @@ export class GameScene extends Phaser.Scene {
       // Add hover effects to main menu button
       mainMenuButton.on('pointerover', () => {
         mainMenuButton.setColor('#6EE7B7'); // Lighter green on hover
+        mainMenuButtonBg.lineStyle(2, 0x6EE7B7, 1); // Lighter border on hover
       });
       mainMenuButton.on('pointerout', () => {
         mainMenuButton.setColor('#34D399'); // Back to original green
+        mainMenuButtonBg.lineStyle(2, 0x34D399, 1); // Back to original border
       });
       mainMenuButton.on('pointerdown', () => {
         this.returnToMainMenu();
