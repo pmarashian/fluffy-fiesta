@@ -42,7 +42,7 @@ export class Settings extends Phaser.Scene {
 
     // Create modal background
     const modalWidth = 500;
-    const modalHeight = 520;
+    const modalHeight = 380; // Adjusted height for better proportions
     const modalX = width / 2;
     const modalY = height / 2;
 
@@ -60,11 +60,11 @@ export class Settings extends Phaser.Scene {
     // Create volume controls
     this.createVolumeControls(modalX, modalY - modalHeight / 2 + 80);
 
-    // Create control scheme toggle - positioned below volume controls with spacing
+    // Create control scheme toggle - positioned below volume controls with consistent spacing
     this.createControlSchemeToggle(modalX, modalY - modalHeight / 2 + 180);
 
-    // Create back button
-    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 50, 'Back', {
+    // Create back button - positioned with consistent spacing from control scheme
+    const backButton = this.add.text(modalX, modalY + modalHeight / 2 - 40, 'Back', {
       fontSize: '18px',
       color: '#94A3B8',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
@@ -92,7 +92,7 @@ export class Settings extends Phaser.Scene {
 
   private createVolumeControls(startX: number, startY: number) {
     const sliderWidth = 200;
-    const spacing = 60;
+    const spacing = 50; // Reduced spacing for better vertical rhythm
 
     // Music Volume Slider
     this.createVolumeSlider(
@@ -125,7 +125,7 @@ export class Settings extends Phaser.Scene {
 
   private createControlSchemeToggle(startX: number, startY: number) {
     const toggleWidth = 64; // Toggle switch graphics are 64x64px
-    const spacing = 100; // Increased spacing for toggle graphics
+    const spacing = 120; // Increased spacing for better separation
 
     // Label text - position with proper spacing from left toggle
     const labelX = startX - spacing / 2 - toggleWidth / 2 - 25;
@@ -135,34 +135,34 @@ export class Settings extends Phaser.Scene {
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0, 0.5);
 
-    // WASD toggle sprite
+    // WASD toggle sprite - positioned at center
     const wasdToggle = this.add.sprite(
       startX - spacing / 2,
-      startY + 10, // Position below text labels
+      startY + 25, // Position below label with proper spacing
       this.settings.control_scheme === 'wasd' ? 'toggle-switch-on' : 'toggle-switch-off'
-    ).setScale(0.8); // Scale down slightly to fit UI
+    ).setScale(0.7); // Scale down to fit UI better
 
     wasdToggle.setInteractive({ useHandCursor: true });
 
-    // Arrow Keys toggle sprite
+    // Arrow Keys toggle sprite - positioned at center
     const arrowsToggle = this.add.sprite(
       startX + spacing / 2,
-      startY + 10, // Position below text labels
+      startY + 25, // Position below label with proper spacing
       this.settings.control_scheme === 'arrows' ? 'toggle-switch-on' : 'toggle-switch-off'
-    ).setScale(0.8); // Scale down slightly to fit UI
+    ).setScale(0.7); // Scale down to fit UI better
 
     arrowsToggle.setInteractive({ useHandCursor: true });
 
-    // WASD text label - positioned above toggle sprite
-    const wasdLabel = this.add.text(startX - spacing / 2, startY - 35, 'WASD', {
-      fontSize: '12px',
+    // WASD text label - positioned above toggle sprite with proper spacing
+    const wasdLabel = this.add.text(startX - spacing / 2, startY - 15, 'WASD', {
+      fontSize: '11px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5);
 
-    // Arrow Keys text label - positioned above toggle sprite
-    const arrowsLabel = this.add.text(startX + spacing / 2, startY - 35, 'Arrow Keys', {
-      fontSize: '12px',
+    // Arrow Keys text label - positioned above toggle sprite with proper spacing
+    const arrowsLabel = this.add.text(startX + spacing / 2, startY - 15, 'Arrow Keys', {
+      fontSize: '11px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
     }).setOrigin(0.5);
@@ -223,7 +223,7 @@ export class Settings extends Phaser.Scene {
     const sliderHeight = 20; // Define slider height constant
 
     // Label text - increased spacing to prevent overlap
-    this.add.text(x - width / 2 - 25, y, label, {
+    this.add.text(x - width / 2 - 35, y, label, {
       fontSize: '14px',
       color: '#E6EEF6',
       fontFamily: '"Press Start 2P", "Courier New", monospace'
