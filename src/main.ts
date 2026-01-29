@@ -14,6 +14,7 @@ const sceneParam = params.get('scene');
 let scenes: any[];
 if (sceneParam) {
   // Start directly at the specified scene for testing
+  // Component test scenes: add case 'XTestScene': scenes = [XTestScene]; break; when creating new component test scenes (see src/scenes/component-tests/README.md)
   switch (sceneParam) {
     case 'GameScene':
       scenes = [GameScene];
